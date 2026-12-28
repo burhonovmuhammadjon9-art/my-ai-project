@@ -9,7 +9,7 @@ const WIPE = 0.8;   // секунд на проезд белой линии
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const $ = (id) => document.getElementById(id);
-const kmhEl = $('kmh'), noteEl = $('note'), lineEl = $('wipe');
+const noteEl = $('note'), lineEl = $('wipe');
 
 const sim = new Sim();
 const keys = { up: false, down: false, left: false, right: false };
@@ -135,8 +135,6 @@ function frame(now) {
     lineEl.style.display = 'block';
     lineEl.style.transform = `translateX(${x}px)`;
   } else current.render(renderer);
-
-  kmhEl.textContent = Math.round(sim.kmh);
 }
 renderer.setAnimationLoop(frame);
 setTimeout(preload, 300, 1);

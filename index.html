@@ -10,9 +10,6 @@
   canvas { display: block; }
   .hud { position: fixed; color: #fff; pointer-events: none; user-select: none;
          font-family: system-ui, "Segoe UI", Arial, sans-serif; text-shadow: 0 2px 6px rgba(0,0,0,.55); }
-  #speed { left: 22px; bottom: 18px; font-weight: 800; font-size: 64px; line-height: 1;
-           font-variant-numeric: tabular-nums; }
-  #speed small { font-size: 22px; font-weight: 600; margin-left: 6px; }
   #note { left: 0; right: 0; top: 22px; padding: 0 16px; text-align: center; font-size: 17px; font-weight: 600;
           opacity: 0; transition: opacity .3s; }
   #note.on { opacity: 1; }
@@ -23,7 +20,6 @@
 </head>
 <body>
 <div id="wipe"></div>
-<div id="speed" class="hud"><span id="kmh">70</span><small>км/ч</small></div>
 <div id="note" class="hud"></div>
 <script>
   if (location.protocol === 'file:') {

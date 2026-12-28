@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { chunkRange, heading, place, planChunk } from './street.js';
 import { CAMERA, TRUCK_LENGTH } from './sim.js';
 import { STEPS } from './steps/index.js';
+import { Gauge } from './gauge.js';
 
 const target = new THREE.Vector3();
 
@@ -26,6 +27,7 @@ export class World {
     this.resizers = [];          // (ширина, высота, pixelRatio) => {}
     for (let i = 0; i <= step; i++) STEPS[i](this);
     for (const f of this.ready) f();
+    this.gauge = new Gauge(this, step);
   }
 
   // Слой улицы: то, что строится для каждого куска. То же имя - замена слоя
@@ -35,6 +37,7 @@ export class World {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     for (const f of this.resizers) f(w, h, ratio);
+    this.gauge.resize(w, h, ratio);
   }
 
   update(sim, dt) {
@@ -54,6 +57,7 @@ export class World {
     this.camera.lookAt(place(target, sim.s + 6, sim.camD, 1.45, sim.origin));
 
     for (const f of this.updaters) f(sim, dt, this);
+    this.gauge?.update(sim);     // при съёмке окружения прибора ещё нет
   }
 
   updateChunks(sim) {
@@ -85,5 +89,6 @@ export class World {
     renderer.toneMappingExposure = this.look.toneMappingExposure;
     renderer.shadowMap.enabled = this.look.shadows;
     this.draw(renderer);
+    this.gauge.render(renderer);
   }
 }

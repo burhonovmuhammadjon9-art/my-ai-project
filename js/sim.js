@@ -24,6 +24,8 @@ export class Sim {
   leftLimit = LIMIT;       // текущая граница слева, плавно идёт к leftTarget
   leftTarget = LIMIT;
   time = 0;
+  needle = CRUISE * 3.6;   // показание стрелки спидометра, км/ч: догоняет скорость
+  needleSpeed = 0;
 
   get kmh() { return this.speed * 3.6; }
 
@@ -40,6 +42,11 @@ export class Sim {
     else if (keys.up) this.speed = approach(this.speed, MAX, 5 * dt);
     else this.speed = approach(this.speed, CRUISE, 4 * dt);
     this.accel += ((this.speed - before) / dt - this.accel) * (1 - Math.exp(-6 * dt));
+
+    // Стрелка на пружине без перелёта: на газу отстаёт чуть-чуть, на тормозе падает мягче
+    const spring = this.needle > this.kmh ? 6 : 6.5;
+    this.needleSpeed += ((this.kmh - this.needle) * spring * spring - 2 * spring * this.needleSpeed) * dt;
+    this.needle += this.needleSpeed * dt;
 
     const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     let want = steer ? steer * 3.6 : Math.max(-2.5, Math.min(2.5, (LANE - this.d) * 1.6));

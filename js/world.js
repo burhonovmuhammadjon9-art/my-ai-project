@@ -6,6 +6,7 @@ import { chunkRange, heading, place, planChunk } from './street.js';
 import { CAMERA, TRUCK_LENGTH } from './sim.js';
 import { STEPS } from './steps/index.js';
 import { Gauge } from './gauge.js';
+import { LITE, thinWorld } from './lite.js';
 
 const target = new THREE.Vector3();
 
@@ -26,6 +27,7 @@ export class World {
     this.look = { toneMapping: THREE.NoToneMapping, toneMappingExposure: 1, shadows: false };
     this.resizers = [];          // (ширина, высота, pixelRatio) => {}
     for (let i = 0; i <= step; i++) STEPS[i](this);
+    if (LITE) thinWorld(this);
     for (const f of this.ready) f();
     this.gauge = new Gauge(this, step);
   }
@@ -75,6 +77,7 @@ export class World {
         for (const [name, build] of this.layers) {
           const o = build(plan);
           o.name = name;
+          if (LITE) o.renderOrder = 2;   // дорогу последней: закрытое машинами не считаем
           group.add(o);
         }
         this.chunks.set(i, (c = { plan, group }));

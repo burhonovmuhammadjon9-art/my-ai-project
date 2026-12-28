@@ -2,13 +2,15 @@
 // Координаты улицы: s - метры вдоль осевой, d - вбок от неё (плюс - вправо), y - вверх.
 // Координаты сцены: вперёд это -z, вправо +x.
 
+import { LITE } from './lite.js';
+
 export const ROAD_HALF = 6;        // дорога 12 м
 export const HOUSE_D = 9.5;        // фасады домов
 export const LAMP_STEP = 24;
 export const LAMP_HEIGHT = 5.3;
 export const CHUNK = 48;           // улица строится кусками; кратно шагу фонарей
 // Какие куски сейчас нужны: чуть позади и до дальнего конца видимой улицы
-export const chunkRange = (s) => [Math.floor((s - 20) / CHUNK), Math.floor((s + 430) / CHUNK)];
+export const chunkRange = (s) => [Math.floor((s - 20) / CHUNK), Math.floor((s + (LITE ? 260 : 430)) / CHUNK)];
 export const PARKED_D = 5;         // ось ряда припаркованных машин
 
 const WAVE = 400;

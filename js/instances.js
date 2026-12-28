@@ -3,6 +3,7 @@
 // списки видимых кусков склеиваются в общий буфер, ближние первыми.
 import * as THREE from 'three';
 import { CHUNK, chunkRange, planChunk } from './street.js';
+import { LITE } from './lite.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -18,6 +19,10 @@ export class Crowd {
 
   // far - упрощённая геометрия для кусков дальше farFrom метров; far: null - вдали не рисовать
   add(name, geometry, material, { far, farFrom = 130 } = {}) {
+    if (LITE) {   // слабой видеокарте упрощённые детали ближе, а мелочь вдали не нужна
+      if (far === undefined && /^(goods|signIron|pipe|chimney|boughSnow|miniRestLight)/.test(name)) { far = null; farFrom = 100; }
+      farFrom = Math.min(farFrom, far ? 48 : 145);
+    }
     const make = (g) => ({ geometry: g, material, mesh: null, capacity: 0 });
     this.kinds.set(name, { near: make(geometry), far: far ? make(far) : far, farFrom });
   }
@@ -68,6 +73,8 @@ export class Crowd {
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(part.capacity * 3), 3);
       mesh.name = name;
       mesh.frustumCulled = false;
+      // Ближнее раньше дальнего: дорогие пиксели не закрашиваются дважды
+      if (LITE) mesh.renderOrder = /:far$/.test(name) ? 1 : /^(wall|gable|roof|win|belt|cornice)/.test(name) ? 0 : -1;
       this.scene.add(mesh);
     }
     const mesh = part.mesh;

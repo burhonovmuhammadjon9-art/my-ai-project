@@ -1,4 +1,5 @@
 // Расстановка: какие копии каких деталей стоят на куске улицы.
+import { LITE } from '../../lite.js';
 import * as THREE from 'three';
 import { HOUSE_D, PARKED_D, ROAD_HALF, heading, random } from '../../street.js';
 import { V, Shape, bough, boughSnow, fir, star, lathe } from '../../shapes.js';
@@ -64,7 +65,7 @@ export function addKinds(crowd, flat, needles, signMat) {
     P.car(t).forEach((g, i) => add(`car${t}${'prs'[i]}`, g, { far: simple[i], farFrom: 90 }));
   }
   // Большая ёлка
-  add('bough', bough(12), {}, needles);
+  add('bough', bough(12), LITE ? { far: bough(4) } : {}, needles);
   add('boughSnow', new Shape().add(boughSnow(), 0xf1f5fa).build());
   add('treeCore', new Shape().add(new THREE.ConeGeometry(1, 1, 18).translate(0, 0.5, 0), 0x12301f).build());
   add('bauble', new Shape().add(new THREE.IcosahedronGeometry(1, 1), 0xffffff).build());

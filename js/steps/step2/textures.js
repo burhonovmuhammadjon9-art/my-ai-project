@@ -2,8 +2,9 @@
 // Два массива слоёв: color (rgb - цвет-множитель, a - шероховатость)
 // и normal (rgb - нормаль, a - затенение впадин). Мипы и анизотропия 16 у обоих.
 import * as THREE from 'three';
+import { LITE } from '../../lite.js';
 
-export const SIZE = 1024;
+export const SIZE = LITE ? 512 : 1024;
 export const LAYER = { plaster: 0, brick: 1, stone: 2, snow: 3, asphalt: 4, lime: 5, wood: 6, slate: 7, metal: 8, plain: 9, masks: 10 };
 export const COUNT = 11;
 // Сколько метров покрывает один повтор слоя
@@ -122,7 +123,7 @@ export function textures(renderer) {
   const make = () => {
     const rt = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, COUNT, {
       generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
-      wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 16, depthBuffer: false,
+      wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: LITE ? 4 : 16, depthBuffer: false,
     });
     rt.texture.mipmapsAutoUpdate = false;
     return rt;

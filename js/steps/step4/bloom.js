@@ -1,5 +1,6 @@
 // Кадр в HalfFloat, мягкий широкий bloom по цепочке уменьшенных копий и вывод на экран.
 import * as THREE from 'three';
+import { LITE } from '../../lite.js';
 
 const LEVELS = 7;
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -42,8 +43,8 @@ void main() {
 
 export class Bloom {
   constructor() {
-    const rt = (samples = 0) => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples, depthBuffer: samples > 0 });
-    this.frame = rt(4);
+    const rt = (samples = 0, depthBuffer = false) => new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples, depthBuffer });
+    this.frame = rt(LITE ? 0 : 4, true);
     this.down = Array.from({ length: LEVELS }, () => rt());
     this.up = Array.from({ length: LEVELS - 1 }, () => rt());
     const mat = (fragmentShader, uniforms) => new THREE.ShaderMaterial({

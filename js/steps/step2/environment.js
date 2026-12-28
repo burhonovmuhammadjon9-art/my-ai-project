@@ -2,10 +2,11 @@
 // каждые 24 метра, поэтому снимаем 8 карт через 3 метра и плавно идём по ним:
 // в хроме и лаке проплывает настоящая улица, а новых кадров для этого не нужно.
 import * as THREE from 'three';
+import { LITE } from '../../lite.js';
 import { heading, place } from '../../street.js';
 import { Sim } from '../../sim.js';
 
-const SHOTS = 8, PERIOD = 24, FROM = 192, SIZE = 256;
+const SHOTS = 8, PERIOD = 24, FROM = 192, SIZE = LITE ? 128 : 256;
 
 export class StreetEnvironment {
   constructor(renderer) {

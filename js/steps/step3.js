@@ -1,6 +1,7 @@
 // Шаг 3. Мокрая дорога: сцена второй раз рисуется камерой, отражённой относительно
 // полотна (y = 0), в текстуру в половину экрана, и материал дороги подмешивает её там, где мокро.
 import * as THREE from 'three';
+import { LITE } from '../lite.js';
 import { LAYER as L } from './step2/textures.js';
 
 export default function step3(world) {
@@ -14,6 +15,9 @@ export default function step3(world) {
   world.ready.unshift(() => { mirror.uniforms.mirrorOn.value = 0; });
   world.ready.push(() => { mirror.uniforms.mirrorOn.value = 1; });
 }
+
+// Чего на слабой видеокарте не рисовать в отражении: этого там всё равно не разглядеть
+const SMALL = /^(goods|mini|bough|signIron|chimney|dormerTrim|pipe|shopInside|cable|car\dr)/;
 
 class Mirror {
   constructor(world) {
@@ -29,12 +33,15 @@ class Mirror {
   }
 
   resize(w, h) {
-    w = Math.max(2, Math.round(w / 2)); h = Math.max(2, Math.round(h / 2));
+    const k = LITE ? 3 : 2;
+    w = Math.max(2, Math.round(w / k)); h = Math.max(2, Math.round(h / k));
     this.target.setSize(w, h);
     this.uniforms.mirrorSize.value.set(w, h);
   }
 
   render(renderer) {
+    // Слабой видеокарте отражение через кадр: матрица остаётся от того же снимка, картинка не съезжает
+    if (LITE && this.uniforms.mirrorOn.value && (this.turn = !this.turn) === false) return;
     const { world, camera: c } = this, eye = world.camera;
     eye.updateMatrixWorld();
     // Положение, взгляд и верх зеркально отражены по y. Картинка при этом не выворачивается
@@ -55,6 +62,7 @@ class Mirror {
     hide(world.snow);
     for (const [name, { near, far }] of world.crowd.kinds) {
       if (!near.mesh) continue;
+      if (LITE && SMALL.test(name)) { hide(near.mesh); hide(far?.mesh); continue; }
       if (name.startsWith('goods')) hide(near.mesh);
       else if (far && name !== 'lamp') { const g = near.mesh.geometry; near.mesh.geometry = far.geometry; undo.push(() => { near.mesh.geometry = g; }); }
     }

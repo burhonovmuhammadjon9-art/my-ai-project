@@ -13,6 +13,7 @@
   #note { left: 0; right: 0; top: 22px; padding: 0 16px; text-align: center; font-size: 17px; font-weight: 600;
           opacity: 0; transition: opacity .3s; }
   #note.on { opacity: 1; }
+  #stats { left: 12px; right: 12px; top: 10px; font-size: 14px; }
   #wipe { position: fixed; top: 0; bottom: 0; left: 0; width: 6px; margin-left: -3px; background: #fff;
           display: none; pointer-events: none; }
 </style>
@@ -21,6 +22,7 @@
 <body>
 <div id="wipe"></div>
 <div id="note" class="hud"></div>
+<div id="stats" class="hud" hidden></div>
 <script>
   if (location.protocol === 'file:') {
     const n = document.getElementById('note');

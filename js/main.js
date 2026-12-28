@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { Sim } from './sim.js';
 import { World } from './world.js';
 import { STEPS } from './steps/index.js';
+import { LITE, GPU } from './lite.js';
 
 const WIPE = 0.8;   // секунд на проезд белой линии
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: !LITE, powerPreference: 'high-performance' });
 document.body.prepend(renderer.domElement);
 const $ = (id) => document.getElementById(id);
-const noteEl = $('note'), lineEl = $('wipe');
+const noteEl = $('note'), lineEl = $('wipe'), statsEl = $('stats');
 
 const sim = new Sim();
 const keys = { up: false, down: false, left: false, right: false };
@@ -30,7 +31,9 @@ function getWorld(n) {
 
 function resize() {
   width = Math.max(1, innerWidth); height = Math.max(1, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality);
+  // В облегчённом режиме кадр не больше 520 тысяч точек, браузер растягивает его на весь экран
+  const full = Math.min(devicePixelRatio, 2);
+  renderer.setPixelRatio((LITE ? Math.min(full, Math.sqrt(5.2e5 / (width * height))) : full) * quality);
   renderer.setSize(width, height);
   for (const w of worlds.values()) w.resize(width, height, renderer.getPixelRatio());
 }
@@ -40,10 +43,18 @@ resize();
 let step = 0, current = getWorld(0);
 let wipe = null;      // { world, step, t }
 let queued = null;    // цифра, нажатая во время шторки
+let building = false; // новая версия собирается
 
 function goTo(n) {
-  if (wipe) { queued = n; return; }
+  if (wipe || building) { queued = n; return; }
   if (n === step) return;
+  if (!worlds.has(Math.min(n, STEPS.length - 1))) {
+    // Ещё не собрана: сначала показать надпись, потом собирать, на это время игра замрёт
+    building = true;
+    note(`Готовлю шаг ${n}, подождите`);
+    setTimeout(() => { getWorld(n); building = false; goTo(n); }, 80);
+    return;
+  }
   const world = getWorld(n);
   warm(world);
   wipe = { world, step: n, t: -1 };
@@ -75,6 +86,7 @@ function note(text) {
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 addEventListener('keydown', (e) => {
   if (ARROWS[e.code]) { keys[ARROWS[e.code]] = true; e.preventDefault(); return; }
+  if (e.code === 'KeyF' && !e.repeat) { statsEl.hidden = !statsEl.hidden; return; }
   const digit = /^(?:Digit|Numpad)([0-6])$/.exec(e.code);
   if (digit && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) goTo(Number(digit[1]));
 });
@@ -91,14 +103,25 @@ function drawPart(world, x, w) {
 }
 
 // Плавность важнее резкости: если полсотни кадров подряд в среднем дольше 22 мс,
-// разрешение падает на ступеньку, но не ниже 60 %. Во время шторки не меняем
-let ready = false, slow = [];
+// разрешение падает на ступеньку, но не ниже 60 % (в облегчённом режиме 50 %). Во время шторки не меняем
+let ready = LITE, slow = [];
 function pace(real) {
-  if (!ready || wipe || real > 0.25) { slow.length = 0; return; }
-  if (slow.push(real) < 50) return;
-  const mean = slow.reduce((a, b) => a + b) / slow.length;
+  if (!ready || wipe || building || real > (LITE ? 1 : 0.25)) { slow.length = 0; return; }
+  const total = slow.reduce((a, b) => a + b, real);
+  if (slow.push(real) < 50 && !(LITE && total > 2 && slow.length > 5)) return;
+  const mean = total / slow.length, floor = LITE ? 0.5 : 0.6;
   slow.length = 0;
-  if (mean > 0.022 && quality > 0.6) { quality = Math.max(0.6, quality * 0.85); resize(); }
+  if (mean > (LITE ? 0.03 : 0.022) && quality > floor) { quality = Math.max(floor, quality * (LITE ? 0.8 : 0.85)); resize(); }
+}
+
+// Клавиша F: кадры в секунду, размер кадра и видеокарта
+let ticks = 0, since = 0;
+function stats(now) {
+  ticks++;
+  if (now - since < 1000) return;
+  const fps = Math.round((ticks * 1000) / (now - since)), c = renderer.domElement;
+  ticks = 0; since = now;
+  if (!statsEl.hidden) statsEl.textContent = `${fps} кадр/с, шаг ${step}, ${c.width}x${c.height}, ${LITE ? 'облегчённый режим' : 'полный режим'}, ${GPU}`;
 }
 
 let last = 0;
@@ -106,6 +129,7 @@ function frame(now) {
   const real = last ? (now - last) / 1000 : 0, dt = Math.min(0.1, real);
   last = now;
   pace(real);
+  stats(now);
   sim.leftTarget = Math.min(current.leftLimit, wipe ? wipe.world.leftLimit : Infinity);
   sim.update(dt, keys);
   current.update(sim, dt);
@@ -137,7 +161,8 @@ function frame(now) {
   } else current.render(renderer);
 }
 renderer.setAnimationLoop(frame);
-setTimeout(preload, 300, 1);
+// Слабой видеокарте семь версий сразу не по силам: собираем только ту, что просят
+if (!LITE) setTimeout(preload, 300, 1);
 
 // Для проверок из консоли
 window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; }, get quality() { return quality; } };

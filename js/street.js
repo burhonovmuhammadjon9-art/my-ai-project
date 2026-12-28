@@ -11,7 +11,8 @@ export const CHUNK = 48;           // улица строится кусками
 export const chunkRange = (s) => [Math.floor((s - 20) / CHUNK), Math.floor((s + 430) / CHUNK)];
 export const PARKED_D = 5;         // ось ряда припаркованных машин
 
-const AMP = 15, WAVE = 400, K = (2 * Math.PI) / WAVE;
+const WAVE = 400;
+export const AMP = 15, K = (2 * Math.PI) / WAVE;
 
 // Смещение осевой вбок
 export const offset = (s) => AMP * Math.sin(K * s);

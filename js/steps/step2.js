@@ -8,7 +8,7 @@ import { makeMaterial, tag, tagEdges } from './step2/surface.js';
 import { StreetEnvironment } from './step2/environment.js';
 
 const BRICKS = [0x9c4a36, 0x8a4030, 0xa85e42, 0x7d463a].map((c) => new THREE.Color(c));
-const SHOP_WIDTH = 0.87;   // магазины чуть уже, между ними каменные простенки
+export const SHOP_WIDTH = 0.87;   // магазины чуть уже, между ними каменные простенки
 
 export default function step2(world) {
   const { crowd, scene, truck } = world, tex = textures(world.renderer), env = new StreetEnvironment(world.renderer);

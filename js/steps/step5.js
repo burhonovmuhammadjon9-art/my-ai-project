@@ -57,6 +57,7 @@ class Beams {
     // Фары для поверхностей и снежинок: d, s, направление, сила
     this.heads = { heads: { value: Array.from({ length: HEADS }, () => new THREE.Vector4()) } };
     this.cones = [];
+    this.own = 0.8;       // сила лучей самого пикапа
     this.scene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: AIR,
@@ -94,7 +95,7 @@ class Beams {
     heads.heads.value.forEach((h, i) => {
       if (!cars[i]) { h.set(0, 0, 1, 0); return; }
       const [m, [x, y, z], power] = cars[i], axis = new THREE.Vector3(0, -0.045, -1).normalize().transformDirection(m);
-      for (const k of [-1, 1]) this.add(new THREE.Vector3(k * x, y, z + HEAD.from).applyMatrix4(m), axis, HEAD, WHITE, HEAD.power * power * (i ? 1 : 0.8));
+      for (const k of [-1, 1]) this.add(new THREE.Vector3(k * x, y, z + HEAD.from).applyMatrix4(m), axis, HEAD, WHITE, HEAD.power * power * (i ? 1 : this.own));
       const p = new THREE.Vector3(0, y, z).applyMatrix4(m), s = i ? this.sAt(p, sim) : sim.s - z;
       h.set(i ? -2.6 : sim.d, s - base, i ? -1 : 1, power * live);
     });

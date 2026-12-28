@@ -15,6 +15,7 @@ const sim = new Sim();
 const keys = { up: false, down: false, left: false, right: false };
 const worlds = new Map();
 let width = 1, height = 1;
+let quality = 1;      // доля разрешения; снижается сама, если видеокарта не успевает
 
 // Шаги, которых ещё нет, показывают последнюю готовую версию
 function getWorld(n) {
@@ -29,7 +30,7 @@ function getWorld(n) {
 
 function resize() {
   width = Math.max(1, innerWidth); height = Math.max(1, innerHeight);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality);
   renderer.setSize(width, height);
   for (const w of worlds.values()) w.resize(width, height, renderer.getPixelRatio());
 }
@@ -58,7 +59,7 @@ function warm(world) {
 
 // Остальные версии собираются сразу после запуска, по одной
 function preload(i) {
-  if (i >= STEPS.length) return;
+  if (i >= STEPS.length) { ready = true; return; }
   if (!worlds.has(i)) warm(getWorld(i));
   setTimeout(preload, 60, i + 1);
 }
@@ -89,10 +90,22 @@ function drawPart(world, x, w) {
   renderer.setScissorTest(false);
 }
 
+// Плавность важнее резкости: если полсотни кадров подряд в среднем дольше 22 мс,
+// разрешение падает на ступеньку, но не ниже 60 %. Во время шторки не меняем
+let ready = false, slow = [];
+function pace(real) {
+  if (!ready || wipe || real > 0.25) { slow.length = 0; return; }
+  if (slow.push(real) < 50) return;
+  const mean = slow.reduce((a, b) => a + b) / slow.length;
+  slow.length = 0;
+  if (mean > 0.022 && quality > 0.6) { quality = Math.max(0.6, quality * 0.85); resize(); }
+}
+
 let last = 0;
 function frame(now) {
   const real = last ? (now - last) / 1000 : 0, dt = Math.min(0.1, real);
   last = now;
+  pace(real);
   sim.leftTarget = Math.min(current.leftLimit, wipe ? wipe.world.leftLimit : Infinity);
   sim.update(dt, keys);
   current.update(sim, dt);
@@ -129,4 +142,4 @@ renderer.setAnimationLoop(frame);
 setTimeout(preload, 300, 1);
 
 // Для проверок из консоли
-window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; } };
+window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; }, get quality() { return quality; } };

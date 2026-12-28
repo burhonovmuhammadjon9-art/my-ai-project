@@ -9,7 +9,9 @@ import { STEPS } from './steps/index.js';
 const target = new THREE.Vector3();
 
 export class World {
-  constructor(step) {
+  constructor(step, renderer) {
+    this.renderer = renderer;    // нужен шагам, которые рисуют текстуры при загрузке
+    this.ready = [];             // () => {}: выполнить, когда применены все шаги
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.3, 800);
     this.layers = new Map();     // имя -> (план куска) => Object3D
@@ -23,6 +25,7 @@ export class World {
     this.look = { toneMapping: THREE.NoToneMapping, toneMappingExposure: 1, shadows: false };
     this.resizers = [];          // (ширина, высота, pixelRatio) => {}
     for (let i = 0; i <= step; i++) STEPS[i](this);
+    for (const f of this.ready) f();
   }
 
   // Слой улицы: то, что строится для каждого куска. То же имя - замена слоя

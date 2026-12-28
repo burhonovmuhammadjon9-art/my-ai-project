@@ -20,7 +20,7 @@ let width = 1, height = 1;
 function getWorld(n) {
   const i = Math.min(n, STEPS.length - 1);
   if (!worlds.has(i)) {
-    const w = new World(i);
+    const w = new World(i, renderer);
     w.resize(width, height, renderer.getPixelRatio());
     worlds.set(i, w);
   }
@@ -44,11 +44,23 @@ function goTo(n) {
   if (wipe) { queued = n; return; }
   if (n === step) return;
   const world = getWorld(n);
-  // Пробный кадр в один пиксель: шейдеры и сетки готовы до старта, шторка не дёрнется
-  world.update(sim, 0);
-  drawPart(world, 0, 1 / renderer.getPixelRatio());
+  warm(world);
   wipe = { world, step: n, t: -1 };
   if (n >= STEPS.length) note(`Шаг ${n} ещё не сделан, пока выглядит как шаг ${STEPS.length - 1}`);
+}
+
+// Пробный кадр в один пиксель: шейдеры и сетки готовы до старта, шторка не дёрнется
+function warm(world) {
+  world.update(sim, 0);
+  drawPart(world, 0, 1 / renderer.getPixelRatio());
+  current.render(renderer);
+}
+
+// Остальные версии собираются сразу после запуска, по одной
+function preload(i) {
+  if (i >= STEPS.length) return;
+  if (!worlds.has(i)) warm(getWorld(i));
+  setTimeout(preload, 60, i + 1);
 }
 
 let noteTimer;
@@ -114,6 +126,7 @@ function frame(now) {
   kmhEl.textContent = Math.round(sim.kmh);
 }
 renderer.setAnimationLoop(frame);
+setTimeout(preload, 300, 1);
 
 // Для проверок из консоли
 window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; } };

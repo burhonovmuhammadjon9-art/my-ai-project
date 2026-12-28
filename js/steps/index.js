@@ -3,5 +3,6 @@
 // или заменяет его слои, и одна строка здесь. Старые файлы шагов не трогаем.
 import step0 from './step0.js';
 import step1 from './step1.js';
+import step2 from './step2.js';
 
-export const STEPS = [step0, step1];
+export const STEPS = [step0, step1, step2];

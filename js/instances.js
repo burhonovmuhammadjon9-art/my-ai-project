@@ -13,6 +13,7 @@ export class Crowd {
     this.kinds = new Map();
     this.chunks = new Map();
     this.key = '';
+    this.range = null;         // своя функция видимых кусков вместо обычной
   }
 
   // far - упрощённая геометрия для кусков дальше farFrom метров; far: null - вдали не рисовать
@@ -28,7 +29,7 @@ export class Crowd {
   }
 
   update(sim) {
-    const [first, last] = chunkRange(sim.s), key = `${first}:${sim.origin}`;
+    const [first, last] = (this.range ?? chunkRange)(sim.s), key = `${first}:${last}:${sim.origin}`;
     if (key === this.key) return;
     this.key = key;
     for (const i of this.chunks.keys()) if (i < first || i > last) this.chunks.delete(i);

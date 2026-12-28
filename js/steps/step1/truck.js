@@ -188,7 +188,7 @@ function buildBed(s, rnd) {
   s.paint.add(roundBox(-0.62, 0.62, y1, y2, z1, z1 + 0.035, 0.01), RED);
   s.paint.add(tube([V(-0.62, y2, z1 + 0.017), V(0, y2, z1 + 0.017), V(0.62, y2, z1 + 0.017)], 0.03, { rad: 12 }), RED);
   // Задний борт с выштампованной рамкой
-  s.paint.add(roundBox(-0.592, 0.592, y1 + 0.01, y2, 2.185, 2.225, 0.008), RED);
+  s.paint.add(roundBox(-0.592, 0.592, y1 + 0.01, y2, 2.18, 2.218, 0.008), RED);
   s.paint.add(pressed(-0.592, 0.592, y1 + 0.01, y2, 130, 56, (x, y) => {
     const d = rectDist(x, y - 0.85, 0.5, 0.185, 0.07);
     return V(x, y, 2.227 + bead(d, 0.017, 0.016) - 0.006 * (d < 0 ? Math.min(1, -d / 0.03) : 0));

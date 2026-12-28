@@ -123,6 +123,8 @@ export default function step4(world) {
   const sign = world.mats.sign2;
   sign.emissiveMap = sign.map; sign.emissive.setRGB(0.8, 0.6, 0.36);
   for (const [m, o] of mats) night(m, u, o);
+  world.nightMats = [...mats.keys()];
+  world.beforeBloom = [];      // (renderer) => {}: проходы следующих шагов по готовому кадру
   nightSnow(world.snow.material, u);
 
   world.updaters.push((sim) => follow(u, sim));
@@ -140,6 +142,7 @@ export default function step4(world) {
     renderer.setRenderTarget(bloom.frame);
     renderer.render(scene, world.camera);
     glow.uniforms.cap.value = 1000;
+    for (const f of world.beforeBloom) f(renderer);
     bloom.finish(renderer);
   };
 }

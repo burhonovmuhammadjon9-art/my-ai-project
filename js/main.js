@@ -1,0 +1,117 @@
+// Запуск: ввод, цикл кадров, переключение версий шторкой.
+import * as THREE from 'three';
+import { Sim } from './sim.js';
+import { World } from './world.js';
+import { STEPS } from './steps/index.js';
+
+const WIPE = 0.8;   // секунд на проезд белой линии
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+document.body.prepend(renderer.domElement);
+const $ = (id) => document.getElementById(id);
+const kmhEl = $('kmh'), noteEl = $('note'), lineEl = $('wipe');
+
+const sim = new Sim();
+const keys = { up: false, down: false, left: false, right: false };
+const worlds = new Map();
+let width = 1, height = 1;
+
+// Шаги, которых ещё нет, показывают последнюю готовую версию
+function getWorld(n) {
+  const i = Math.min(n, STEPS.length - 1);
+  if (!worlds.has(i)) {
+    const w = new World(i);
+    w.resize(width, height, renderer.getPixelRatio());
+    worlds.set(i, w);
+  }
+  return worlds.get(i);
+}
+
+function resize() {
+  width = Math.max(1, innerWidth); height = Math.max(1, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(width, height);
+  for (const w of worlds.values()) w.resize(width, height, renderer.getPixelRatio());
+}
+addEventListener('resize', resize);
+resize();
+
+let step = 0, current = getWorld(0);
+let wipe = null;      // { world, step, t }
+let queued = null;    // цифра, нажатая во время шторки
+
+function goTo(n) {
+  if (wipe) { queued = n; return; }
+  if (n === step) return;
+  const world = getWorld(n);
+  // Пробный кадр в один пиксель: шейдеры и сетки готовы до старта, шторка не дёрнется
+  world.update(sim, 0);
+  drawPart(world, 0, 1 / renderer.getPixelRatio());
+  wipe = { world, step: n, t: -1 };
+  if (n >= STEPS.length) note(`Шаг ${n} ещё не сделан, пока выглядит как шаг ${STEPS.length - 1}`);
+}
+
+let noteTimer;
+function note(text) {
+  noteEl.textContent = text;
+  noteEl.classList.add('on');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => noteEl.classList.remove('on'), 2200);
+}
+
+const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+addEventListener('keydown', (e) => {
+  if (ARROWS[e.code]) { keys[ARROWS[e.code]] = true; e.preventDefault(); return; }
+  const digit = /^(?:Digit|Numpad)([0-6])$/.exec(e.code);
+  if (digit && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) goTo(Number(digit[1]));
+});
+addEventListener('keyup', (e) => { if (ARROWS[e.code]) keys[ARROWS[e.code]] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// Нарисовать вертикальную полосу кадра [x, x + w)
+function drawPart(world, x, w) {
+  if (w <= 0) return;
+  renderer.setScissorTest(true);
+  renderer.setScissor(x, 0, w, height);
+  world.render(renderer);
+  renderer.setScissorTest(false);
+}
+
+let last = 0;
+function frame(now) {
+  const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+  last = now;
+  sim.update(dt, keys);
+  current.update(sim, dt);
+
+  if (wipe) {
+    // Первый кадр шторки - ровно с нуля, сколько бы ни готовилась новая версия
+    wipe.t = wipe.t < 0 ? 0 : wipe.t + dt / WIPE;
+    if (wipe.t >= 1) {
+      if (wipe.world !== current) wipe.world.update(sim, dt);
+      current = wipe.world; step = wipe.step; wipe = null;
+      lineEl.style.display = 'none';
+      const n = queued; queued = null;
+      if (n !== null) goTo(n);
+    }
+  }
+
+  if (wipe) {
+    const ratio = renderer.getPixelRatio();
+    const x = Math.round(wipe.t * width * ratio) / ratio;
+    if (wipe.world === current) current.render(renderer);
+    else {
+      wipe.world.update(sim, dt);
+      drawPart(wipe.world, 0, x);            // слева уже новая
+      drawPart(current, x, width - x);       // справа ещё старая
+    }
+    lineEl.style.display = 'block';
+    lineEl.style.transform = `translateX(${x}px)`;
+  } else current.render(renderer);
+
+  kmhEl.textContent = Math.round(sim.kmh);
+}
+renderer.setAnimationLoop(frame);
+
+// Для проверок из консоли
+window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; } };

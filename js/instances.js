@@ -1,0 +1,86 @@
+// Толпа копий: на каждый вид детали один InstancedMesh на всю улицу.
+// Кусок улицы заполняется один раз (список матриц), при въезде в следующий кусок
+// списки видимых кусков склеиваются в общий буфер, ближние первыми.
+import * as THREE from 'three';
+import { CHUNK, chunkRange, planChunk } from './street.js';
+
+const WHITE = new THREE.Color(1, 1, 1);
+
+export class Crowd {
+  constructor(scene, fill) {
+    this.scene = scene;
+    this.fill = fill;          // (план куска, put) => {}
+    this.kinds = new Map();
+    this.chunks = new Map();
+    this.key = '';
+  }
+
+  // far - упрощённая геометрия для кусков дальше farFrom метров; far: null - вдали не рисовать
+  add(name, geometry, material, { far, farFrom = 130 } = {}) {
+    const make = (g) => ({ geometry: g, material, mesh: null, capacity: 0 });
+    this.kinds.set(name, { near: make(geometry), far: far ? make(far) : far, farFrom });
+  }
+
+  // Меш вида, чтобы следующие шаги могли поменять материал
+  material(name, material) {
+    const k = this.kinds.get(name);
+    for (const part of [k.near, k.far]) if (part) { part.material = material; if (part.mesh) part.mesh.material = material; }
+  }
+
+  update(sim) {
+    const [first, last] = chunkRange(sim.s), key = `${first}:${sim.origin}`;
+    if (key === this.key) return;
+    this.key = key;
+    for (const i of this.chunks.keys()) if (i < first || i > last) this.chunks.delete(i);
+    for (let i = first; i <= last; i++) {
+      if (this.chunks.has(i)) continue;
+      const lists = new Map(), plan = planChunk(i);
+      this.fill(plan, (name, matrix, color = WHITE) => {
+        let l = lists.get(name);
+        if (!l) lists.set(name, (l = { m: [], c: [] }));
+        for (let k = 0; k < 16; k++) l.m.push(matrix.elements[k]);
+        l.c.push(color.r, color.g, color.b);
+      });
+      for (const l of lists.values()) { l.m = new Float32Array(l.m); l.c = new Float32Array(l.c); }
+      this.chunks.set(i, { origin: plan.origin, lists });
+    }
+    const here = Math.floor(sim.s / CHUNK);
+    for (const [name, kind] of this.kinds) {
+      const near = [], far = [];
+      for (let i = first; i <= last; i++) {
+        const c = this.chunks.get(i), l = c.lists.get(name);
+        if (!l) continue;
+        const isFar = kind.far !== undefined && (i - here) * CHUNK > kind.farFrom;
+        (isFar ? far : near).push([l, -(c.origin - sim.origin)]);
+      }
+      this.pack(name, kind.near, near);
+      if (kind.far) this.pack(name + ':far', kind.far, far);
+    }
+  }
+
+  pack(name, part, lists) {
+    const total = lists.reduce((n, [l]) => n + l.c.length / 3, 0);
+    if (total > part.capacity) {
+      if (part.mesh) { this.scene.remove(part.mesh); part.mesh.dispose(); }
+      part.capacity = Math.ceil(total * 1.3) + 4;
+      const mesh = (part.mesh = new THREE.InstancedMesh(part.geometry, part.material, part.capacity));
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(part.capacity * 3), 3);
+      mesh.name = name;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+    }
+    const mesh = part.mesh;
+    if (!mesh) return;
+    let n = 0;
+    const m = mesh.instanceMatrix.array, c = mesh.instanceColor.array;
+    for (const [l, dz] of lists) {
+      m.set(l.m, n * 16);
+      c.set(l.c, n * 3);
+      for (let k = 0; k < l.m.length; k += 16) m[n * 16 + k + 14] += dz;
+      n += l.c.length / 3;
+    }
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  }
+}

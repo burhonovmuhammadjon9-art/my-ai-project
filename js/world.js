@@ -2,11 +2,10 @@
 // Версия N - это шаги 0..N, применённые по очереди к пустому миру.
 // Поэтому новый шаг физически не может испортить предыдущие версии.
 import * as THREE from 'three';
-import { CHUNK, heading, place, planChunk } from './street.js';
+import { chunkRange, heading, place, planChunk } from './street.js';
 import { CAMERA, TRUCK_LENGTH } from './sim.js';
 import { STEPS } from './steps/index.js';
 
-const AHEAD = 430, BEHIND = 20;
 const target = new THREE.Vector3();
 
 export class World {
@@ -16,6 +15,7 @@ export class World {
     this.layers = new Map();     // имя -> (план куска) => Object3D
     this.chunks = new Map();
     this.updaters = [];          // (sim, dt, world) => {}: анимация, добавленная шагами
+    this.leftLimit = 3;          // насколько далеко влево от осевой пускать пикап
     this.truck = null;           // { group, body, wheels, frontWheels }
     // Как показать кадр. Шаг может заменить, например, на цепочку эффектов
     this.draw = (renderer) => renderer.render(this.scene, this.camera);
@@ -54,7 +54,7 @@ export class World {
   }
 
   updateChunks(sim) {
-    const first = Math.floor((sim.s - BEHIND) / CHUNK), last = Math.floor((sim.s + AHEAD) / CHUNK);
+    const [first, last] = chunkRange(sim.s);
     for (const [i, c] of this.chunks) {
       if (i >= first && i <= last) continue;
       this.scene.remove(c.group);

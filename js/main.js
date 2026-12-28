@@ -79,14 +79,16 @@ function drawPart(world, x, w) {
 
 let last = 0;
 function frame(now) {
-  const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+  const real = last ? (now - last) / 1000 : 0, dt = Math.min(0.1, real);
   last = now;
+  sim.leftTarget = Math.min(current.leftLimit, wipe ? wipe.world.leftLimit : Infinity);
   sim.update(dt, keys);
   current.update(sim, dt);
 
   if (wipe) {
     // Первый кадр шторки - ровно с нуля, сколько бы ни готовилась новая версия
-    wipe.t = wipe.t < 0 ? 0 : wipe.t + dt / WIPE;
+    // Дальше по реальному времени; заминка в один кадр не проглатывает всю шторку
+    wipe.t = wipe.t < 0 ? 0 : wipe.t + Math.min(0.15, real) / WIPE;
     if (wipe.t >= 1) {
       if (wipe.world !== current) wipe.world.update(sim, dt);
       current = wipe.world; step = wipe.step; wipe = null;

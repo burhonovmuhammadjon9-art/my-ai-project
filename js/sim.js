@@ -21,6 +21,8 @@ export class Sim {
   wheel = 0;               // угол качения колёс
   camD = LANE;
   origin = 0;
+  leftLimit = LIMIT;       // текущая граница слева, плавно идёт к leftTarget
+  leftTarget = LIMIT;
   time = 0;
 
   get kmh() { return this.speed * 3.6; }
@@ -42,10 +44,11 @@ export class Sim {
     const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     let want = steer ? steer * 3.6 : Math.max(-2.5, Math.min(2.5, (LANE - this.d) * 1.6));
     want *= Math.min(1, this.speed / 8);
-    want = Math.max((-LIMIT - this.d) * 4, Math.min((LIMIT - this.d) * 4, want));
+    this.leftLimit = approach(this.leftLimit, this.leftTarget, 3 * dt);
+    want = Math.max((-this.leftLimit - this.d) * 4, Math.min((LIMIT - this.d) * 4, want));
     this.sideSpeed += (want - this.sideSpeed) * (1 - Math.exp(-7 * dt));
     this.sideSpeed = Math.max(-this.speed * 0.45, Math.min(this.speed * 0.45, this.sideSpeed));
-    this.d = Math.max(-LIMIT, Math.min(LIMIT, this.d + this.sideSpeed * dt));
+    this.d = Math.max(-this.leftLimit, Math.min(LIMIT, this.d + this.sideSpeed * dt));
     this.yaw = this.speed > 0.01 ? Math.asin(this.sideSpeed / this.speed) : 0;
 
     // Скорость на спидометре - по земле; вдоль осевой на повороте она чуть другая

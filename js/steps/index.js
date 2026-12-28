@@ -2,5 +2,6 @@
 // Новый шаг: файл stepN.js с функцией (world) => {}, которая дополняет мир
 // или заменяет его слои, и одна строка здесь. Старые файлы шагов не трогаем.
 import step0 from './step0.js';
+import step1 from './step1.js';
 
-export const STEPS = [step0];
+export const STEPS = [step0, step1];

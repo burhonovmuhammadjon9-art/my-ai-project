@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { Sim } from './sim.js';
 import { World } from './world.js';
 import { STEPS } from './steps/index.js';
-import { LITE, GPU } from './lite.js';
+import { LITE, GPU, TOUCH } from './lite.js';
+import { Sound } from './sound.js';
 import { prepareTextures } from './steps/step2/textures.js';
 
 const WIPE = 0.8;   // секунд на проезд белой линии
@@ -13,7 +14,7 @@ document.body.prepend(renderer.domElement);
 const $ = (id) => document.getElementById(id);
 const noteEl = $('note'), lineEl = $('wipe'), statsEl = $('stats');
 
-const sim = new Sim();
+const sim = new Sim(), sound = new Sound();
 const keys = { up: false, down: false, left: false, right: false };
 const worlds = new Map();
 let width = 1, height = 1;
@@ -52,7 +53,10 @@ function goTo(n) {
   if (!worlds.has(Math.min(n, STEPS.length - 1))) {
     building = n;
     note(`Готовлю шаг ${n}, подождите`, true);
-    build(Math.min(n, STEPS.length - 1)).then(() => { building = false; hush(); goTo(n); });
+    build(Math.min(n, STEPS.length - 1)).then(() => {
+      building = false; hush(); goTo(n);
+      if (!sound.ctx) note(TOUCH ? 'Коснитесь экрана, чтобы включить звук' : 'Нажмите на экран: будет звук. Стрелки: ехать. 0-6: шаги. M: звук', false, 6000);
+    });
     return;
   }
   const world = getWorld(n);
@@ -101,22 +105,40 @@ function preload(i) {
 
 let noteTimer;
 const hush = () => noteEl.classList.remove('on');
-function note(text, stay = false) {
+function note(text, stay = false, ms = 2200) {
   noteEl.textContent = text;
   noteEl.classList.add('on');
   clearTimeout(noteTimer);
-  if (!stay) noteTimer = setTimeout(hush, 2200);
+  if (!stay) noteTimer = setTimeout(hush, ms);
 }
 
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
 addEventListener('keydown', (e) => {
   if (ARROWS[e.code]) { keys[ARROWS[e.code]] = true; e.preventDefault(); return; }
   if (e.code === 'KeyF' && !e.repeat) { statsEl.hidden = !statsEl.hidden; return; }
+  if (e.code === 'KeyM' && !e.repeat) { note(sound.next()); return; }
   const digit = /^(?:Digit|Numpad)([0-6])$/.exec(e.code);
   if (digit && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) goTo(Number(digit[1]));
 });
 addEventListener('keyup', (e) => { if (ARROWS[e.code]) keys[ARROWS[e.code]] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// Звук включается с первой клавишей или касанием, в свёрнутой вкладке молчит
+for (const type of ['keydown', 'pointerdown', 'pointerup']) addEventListener(type, () => sound.unlock());
+document.addEventListener('visibilitychange', () => { if (document.hidden) sound.ctx?.suspend(); else if (sound.ctx) sound.unlock(); });
+
+// Кнопки на экране для телефона и планшета
+if (TOUCH) {
+  $('touch').hidden = false;
+  for (const b of document.querySelectorAll('#touch [data-key]')) {
+    const set = (on) => (e) => { e.preventDefault(); keys[b.dataset.key] = on; b.classList.toggle('on', on); };
+    b.addEventListener('pointerdown', set(true));
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(type, set(false));
+  }
+  for (const b of document.querySelectorAll('#touch [data-step]')) b.addEventListener('click', () => goTo(Number(b.dataset.step)));
+  $('mute').addEventListener('click', () => note(sound.next()));
+  $('touch').addEventListener('contextmenu', (e) => e.preventDefault());
+}
 
 // Нарисовать вертикальную полосу кадра [x, x + w)
 function drawPart(world, x, w) {
@@ -166,11 +188,13 @@ function frame(now) {
   stats(now);
   sim.leftTarget = Math.min(current.leftLimit, wipe ? wipe.world.leftLimit : Infinity);
   sim.update(dt, keys);
+  sound.update(sim, keys, dt);
   current.update(sim, dt);
 
   if (wipe) {
     // Первый кадр шторки - ровно с нуля, сколько бы ни готовилась новая версия
     // Дальше по реальному времени; заминка в один кадр не проглатывает всю шторку
+    if (wipe.t < 0) sound.swish(WIPE);
     wipe.t = wipe.t < 0 ? 0 : wipe.t + Math.min(0.15, real) / WIPE;
     if (wipe.t >= 1) {
       if (wipe.world !== current) wipe.world.update(sim, dt);
@@ -199,16 +223,21 @@ renderer.setAnimationLoop(frame);
 if (!LITE) setTimeout(preload, 300, 1);
 
 // Видеокарта сбросилась: нарисованные текстуры потеряны. Загружаемся заново на тот же шаг
-const query = new URLSearchParams(location.search), tries = Number(query.get('try')) || 0;
+const memory = (() => {
+  try { const m = JSON.parse(sessionStorage.getItem('reset')); sessionStorage.removeItem('reset'); return m; } catch { return null; }
+})();
+const tries = memory?.tries ?? 0;
 renderer.domElement.addEventListener('webglcontextlost', () => {
-  query.set('step', building !== false ? building : step);
-  query.set('try', tries + 1);
+  try { sessionStorage.setItem('reset', JSON.stringify({ step: building !== false ? building : step, tries: tries + 1 })); } catch { /* начнём сначала */ }
   note('Видеокарта сбросилась, загружаю заново', true);
-  setTimeout(() => location.replace(`?${query}`), 1500);
+  setTimeout(() => location.reload(), 1500);
 });
-// ?step=6 в адресе - сразу перейти к шагу
-if (tries > 2) note(`Видеокарта не справилась с шагом ${query.get('step')}`, true);
-else if (/^[1-6]$/.test(query.get('step') ?? '')) goTo(Number(query.get('step')));
+// С какого шага начать: ?step=6 в адресе; у себя на компьютере с нулевого, в интернете сразу с готового
+const HOME = /^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
+const asked = new URLSearchParams(location.search).get('step'), first = memory?.step ?? (/^[0-6]$/.test(asked ?? '') ? Number(asked) : HOME ? 0 : STEPS.length - 1);
+if (tries > 2) note(`Видеокарта не справилась с шагом ${first}`, true);
+else if (first) goTo(first);
+else note(TOUCH ? 'Коснитесь экрана, чтобы включить звук' : 'Стрелки: ехать. 0-6: шаги. M: звук', false, 6000);
 
 // Для проверок из консоли
-window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; }, get quality() { return quality; } };
+window.game = { sim, sound, renderer, worlds, get step() { return step; }, get wipe() { return wipe; }, get quality() { return quality; } };

@@ -14,7 +14,8 @@ function probe() {
 
 const page = typeof document !== 'undefined', query = page ? new URLSearchParams(location.search) : null;
 export const GPU = page ? probe() : '';
-export const LITE = page && !query.has('full') && (query.has('lite') || WEAK.test(GPU));
+export const TOUCH = page && matchMedia('(pointer: coarse)').matches;   // телефон или планшет
+export const LITE = page && !query.has('full') && (query.has('lite') || TOUCH || WEAK.test(GPU));
 
 // Проредить сетку: вершины ближе eps (в метрах детали) сливаются, схлопнувшиеся треугольники
 // выбрасываются. Нормали и цвета остаются свои, поэтому блики на кузове не ломаются.

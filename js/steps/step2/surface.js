@@ -187,6 +187,7 @@ const ROAD = /* glsl */ `#include <color_fragment>
   diffuseColor.rgb = mix(road, mush, slush) * (1.0 - 0.3 * rim);
   sfRough = mix(mix(A.a, 0.34, wet * 0.85), mix(0.5, 0.88, fresh), slush);
   sfMetal = 0.0; sfAO = 1.0; sfN = normalize(mix(N.xyz * vec3(mix(1.0, 0.5, wet), mix(1.0, 0.5, wet), 1.0), M.xyz * vec3(1.5, 1.5, 1.0), slush)); sfDx = dx; sfDy = dy;
+  /*ROAD_END*/
 }`;
 
 export function makeMaterial({ textures, env, defines = {}, physical = false, uniforms = {}, ...params }) {

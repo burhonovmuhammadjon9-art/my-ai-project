@@ -35,6 +35,7 @@ export class StreetEnvironment {
       place(position, sim.s, sim.d, 1.15, sim.origin);
       this.shots[i]?.dispose();
       this.shots[i] = this.pmrem.fromScene(world.scene, 0, 0.3, 200, { size: SIZE, position });
+      if (LITE) this.renderer.getContext().finish();   // короткими порциями, иначе Windows сбросит видеокарту
     }
     hidden.forEach((o, i) => { o.visible = seen[i]; });
     this.renderer.toneMapping = was;

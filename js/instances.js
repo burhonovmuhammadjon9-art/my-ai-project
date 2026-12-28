@@ -2,7 +2,7 @@
 // Кусок улицы заполняется один раз (список матриц), при въезде в следующий кусок
 // списки видимых кусков склеиваются в общий буфер, ближние первыми.
 import * as THREE from 'three';
-import { CHUNK, chunkRange, planChunk } from './street.js';
+import { CHUNK, chunkRange, forward, planChunk } from './street.js';
 import { LITE } from './lite.js';
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -21,7 +21,7 @@ export class Crowd {
   add(name, geometry, material, { far, farFrom = 130 } = {}) {
     if (LITE) {   // слабой видеокарте упрощённые детали ближе, а мелочь вдали не нужна
       if (far === undefined && /^(goods|signIron|pipe|chimney|boughSnow|miniRestLight)/.test(name)) { far = null; farFrom = 100; }
-      farFrom = Math.min(farFrom, far ? 48 : 145);
+      farFrom = Math.min(farFrom, far ? 38 : 145);
     }
     const make = (g) => ({ geometry: g, material, mesh: null, capacity: 0 });
     this.kinds.set(name, { near: make(geometry), far: far ? make(far) : far, farFrom });
@@ -34,7 +34,8 @@ export class Crowd {
   }
 
   update(sim) {
-    const [first, last] = (this.range ?? chunkRange)(sim.s), key = `${first}:${last}:${sim.origin}`;
+    const [first, last] = (this.range ?? chunkRange)(sim.s), cut = LITE && !this.range;
+    const key = `${first}:${last}:${sim.origin}:${cut ? Math.floor(sim.s / 8) : ''}`;
     if (key === this.key) return;
     this.key = key;
     for (const i of this.chunks.keys()) if (i < first || i > last) this.chunks.delete(i);
@@ -51,6 +52,7 @@ export class Crowd {
       this.chunks.set(i, { origin: plan.origin, lists });
     }
     const here = Math.floor(sim.s / CHUNK);
+    if (cut) return this.packByDistance(sim, first, last);
     for (const [name, kind] of this.kinds) {
       const near = [], far = [];
       for (let i = first; i <= last; i++) {
@@ -64,8 +66,48 @@ export class Crowd {
     }
   }
 
-  pack(name, part, lists) {
-    const total = lists.reduce((n, [l]) => n + l.c.length / 3, 0);
+  // Облегчённый режим: каждая деталь по своему расстоянию. То, что позади камеры, не рисуем,
+  // подробная форма только рядом. Пересчёт раз в 8 метров
+  packByDistance(sim, first, last) {
+    const eye = -(forward(sim.s - 9) - sim.origin), out = [[], []];
+    for (const [name, kind] of this.kinds) {
+      out[0].length = out[1].length = 0;
+      for (let i = first; i <= last; i++) {
+        const c = this.chunks.get(i), l = c.lists.get(name), dz = -(c.origin - sim.origin);
+        if (!l) continue;
+        for (let k = 0; k < l.c.length / 3; k++) {
+          const ahead = eye - (l.m[k * 16 + 14] + dz);
+          if (ahead < -14) continue;
+          out[kind.far !== undefined && ahead > kind.farFrom ? 1 : 0].push(l, k, dz);
+        }
+      }
+      this.pick(name, kind.near, out[0]);
+      if (kind.far) this.pick(name + ':far', kind.far, out[1]);
+    }
+  }
+
+  pick(name, part, list) {
+    const mesh = this.room(name, part, list.length / 3);
+    if (!mesh) return;
+    const m = mesh.instanceMatrix.array, c = mesh.instanceColor.array;
+    let n = 0;
+    for (let i = 0; i < list.length; i += 3, n++) {
+      const l = list[i], k = list[i + 1];
+      for (let j = 0; j < 16; j++) m[n * 16 + j] = l.m[k * 16 + j];
+      m[n * 16 + 14] += list[i + 2];
+      for (let j = 0; j < 3; j++) c[n * 3 + j] = l.c[k * 3 + j];
+    }
+    this.show(mesh, n);
+  }
+
+  show(mesh, n) {
+    mesh.count = n;
+    mesh.visible = n > 0;
+    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  }
+
+  // Меш, в который поместится total копий
+  room(name, part, total) {
     if (total > part.capacity) {
       if (part.mesh) { this.scene.remove(part.mesh); part.mesh.dispose(); }
       part.capacity = Math.ceil(total * 1.3) + 4;
@@ -77,7 +119,11 @@ export class Crowd {
       if (LITE) mesh.renderOrder = /:far$/.test(name) ? 1 : /^(wall|gable|roof|win|belt|cornice)/.test(name) ? 0 : -1;
       this.scene.add(mesh);
     }
-    const mesh = part.mesh;
+    return part.mesh;
+  }
+
+  pack(name, part, lists) {
+    const mesh = this.room(name, part, lists.reduce((n, [l]) => n + l.c.length / 3, 0));
     if (!mesh) return;
     let n = 0;
     const m = mesh.instanceMatrix.array, c = mesh.instanceColor.array;
@@ -87,8 +133,6 @@ export class Crowd {
       for (let k = 0; k < l.m.length; k += 16) m[n * 16 + k + 14] += dz;
       n += l.c.length / 3;
     }
-    mesh.count = n;
-    mesh.visible = n > 0;
-    mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    this.show(mesh, n);
   }
 }

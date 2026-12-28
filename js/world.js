@@ -11,7 +11,9 @@ import { LITE, thinWorld } from './lite.js';
 const target = new THREE.Vector3();
 
 export class World {
-  constructor(step, renderer) {
+  // later: материалы сначала скомпилировать в фоне, а finish() вызвать потом
+  constructor(step, renderer, later = false) {
+    this.step = step;
     this.renderer = renderer;    // нужен шагам, которые рисуют текстуры при загрузке
     this.ready = [];             // () => {}: выполнить, когда применены все шаги
     this.scene = new THREE.Scene();
@@ -28,8 +30,12 @@ export class World {
     this.resizers = [];          // (ширина, высота, pixelRatio) => {}
     for (let i = 0; i <= step; i++) STEPS[i](this);
     if (LITE) thinWorld(this);
+    if (!later) this.finish();
+  }
+
+  finish() {
     for (const f of this.ready) f();
-    this.gauge = new Gauge(this, step);
+    this.gauge = new Gauge(this, this.step);
   }
 
   // Слой улицы: то, что строится для каждого куска. То же имя - замена слоя
@@ -39,7 +45,7 @@ export class World {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     for (const f of this.resizers) f(w, h, ratio);
-    this.gauge.resize(w, h, ratio);
+    this.gauge?.resize(w, h, ratio);
   }
 
   update(sim, dt) {

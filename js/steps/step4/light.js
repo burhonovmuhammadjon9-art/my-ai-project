@@ -2,6 +2,7 @@
 // Точка переводится в координаты улицы (d вбок, y вверх, s вдоль). Там фонари стоят
 // ровно через 24 м, поэтому шесть ближайших находятся без списков и поиска,
 // а ряд витрин - это длинная светящаяся полоса, у неё есть точное решение.
+import { LITE } from '../../lite.js';
 import { AMP, K, LAMP_STEP, forward, heading } from '../../street.js';
 
 // Улица повторяется через 400 м, фонари через 24: общий период 1200
@@ -150,7 +151,7 @@ export function night(material, u, { matte = false, own = 0, surf = false } = {}
     // Стена дома - только код 1, у светящихся веществ коды от 3
     if (surf) fr = fr.replace('#include <emissivemap_fragment>', () => EMIT).replace('vSurf.w > 0.5', 'vSurf.w > 0.5 && vSurf.w < 1.5');
     // На мокрой дороге огни тянутся длинными дорожками: размытие по вертикали длиннее и чище
-    if (matte) fr = fr.replace('float spread = 0.1 * wetBlur, lod = max(0.0, log2(spread * mirrorSize.y / 6.0) + 0.4);', 'float spread = 0.2 * wetBlur, lod = max(0.0, log2(spread * mirrorSize.y / 12.0));')
+    if (matte && !LITE) fr = fr.replace('float spread = 0.1 * wetBlur, lod = max(0.0, log2(spread * mirrorSize.y / 6.0) + 0.4);', 'float spread = 0.2 * wetBlur, lod = max(0.0, log2(spread * mirrorSize.y / 12.0));')
       .replace('for (int i = -6; i <= 6; i++)', 'for (int i = -12; i <= 12; i++)').replace('float(i) / 6.0', 'float(i) / 12.0');
     sh.fragmentShader = fr;
   };

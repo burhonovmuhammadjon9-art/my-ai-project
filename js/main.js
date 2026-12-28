@@ -4,6 +4,7 @@ import { Sim } from './sim.js';
 import { World } from './world.js';
 import { STEPS } from './steps/index.js';
 import { LITE, GPU } from './lite.js';
+import { prepareTextures } from './steps/step2/textures.js';
 
 const WIPE = 0.8;   // секунд на проезд белой линии
 
@@ -43,22 +44,45 @@ resize();
 let step = 0, current = getWorld(0);
 let wipe = null;      // { world, step, t }
 let queued = null;    // цифра, нажатая во время шторки
-let building = false; // новая версия собирается
+let building = false; // номер версии, которая сейчас собирается
 
 function goTo(n) {
-  if (wipe || building) { queued = n; return; }
+  if (wipe || building !== false) { queued = n; return; }
   if (n === step) return;
   if (!worlds.has(Math.min(n, STEPS.length - 1))) {
-    // Ещё не собрана: сначала показать надпись, потом собирать, на это время игра замрёт
-    building = true;
-    note(`Готовлю шаг ${n}, подождите`);
-    setTimeout(() => { getWorld(n); building = false; goTo(n); }, 80);
+    building = n;
+    note(`Готовлю шаг ${n}, подождите`, true);
+    build(Math.min(n, STEPS.length - 1)).then(() => { building = false; hush(); goTo(n); });
     return;
   }
   const world = getWorld(n);
   warm(world);
   wipe = { world, step: n, t: -1 };
   if (n >= STEPS.length) note(`Шаг ${n} ещё не сделан, пока выглядит как шаг ${STEPS.length - 1}`);
+}
+
+// Собрать версию небольшими порциями. Слабая видеокарта, занятая одной работой дольше пары
+// секунд, сбрасывается системой, и все нарисованные текстуры пропадают
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+async function build(i) {
+  await pause(80);
+  if (i >= 2) await prepareTextures(renderer);
+  const w = new World(i, renderer, true), linear = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  w.resize(width, height, renderer.getPixelRatio());
+  w.update(sim, 0);
+  for (const target of i < 2 ? [null] : i < 4 ? [linear, null] : [linear]) {
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(target);
+    const done = renderer.compileAsync(w.scene, w.camera);
+    renderer.setRenderTarget(null);
+    await done;
+  }
+  linear.dispose();
+  await pause(30);
+  w.finish();
+  w.resize(width, height, renderer.getPixelRatio());
+  worlds.set(i, w);
+  await pause(30);
 }
 
 // Пробный кадр в один пиксель: шейдеры и сетки готовы до старта, шторка не дёрнется
@@ -76,11 +100,12 @@ function preload(i) {
 }
 
 let noteTimer;
-function note(text) {
+const hush = () => noteEl.classList.remove('on');
+function note(text, stay = false) {
   noteEl.textContent = text;
   noteEl.classList.add('on');
   clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => noteEl.classList.remove('on'), 2200);
+  if (!stay) noteTimer = setTimeout(hush, 2200);
 }
 
 const ARROWS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
@@ -102,16 +127,25 @@ function drawPart(world, x, w) {
   renderer.setScissorTest(false);
 }
 
-// Плавность важнее резкости: если полсотни кадров подряд в среднем дольше 22 мс,
-// разрешение падает на ступеньку, но не ниже 60 % (в облегчённом режиме 50 %). Во время шторки не меняем
-let ready = LITE, slow = [];
+// Плавность важнее резкости: если кадры в среднем дольше нормы, разрешение падает на ступеньку.
+// Не помогло - значит, дело не в точках: возвращаем ступеньку и больше не трогаем
+const NORM = LITE ? 0.03 : 0.022, FLOOR = LITE ? 0.5 : 0.6;
+let ready = LITE, slow = [], rest = 0, tried = null, settled = null;
 function pace(real) {
-  if (!ready || wipe || building || real > (LITE ? 1 : 0.25)) { slow.length = 0; return; }
-  const total = slow.reduce((a, b) => a + b, real);
-  if (slow.push(real) < 50 && !(LITE && total > 2 && slow.length > 5)) return;
-  const mean = total / slow.length, floor = LITE ? 0.5 : 0.6;
+  if (settled !== step) { settled = step; tried = null; rest = 1.5; slow.length = 0; }
+  if (!ready || wipe || building !== false || real > 1) { rest = 1; slow.length = 0; return; }
+  if ((rest -= real) > 0) return;       // первые кадры после смены версии неровные
+  slow.push(real);
+  const total = slow.reduce((a, b) => a + b);
+  if (slow.length < 50 && !(total > 2 && slow.length > 5)) return;
+  const mean = total / slow.length;
   slow.length = 0;
-  if (mean > (LITE ? 0.03 : 0.022) && quality > floor) { quality = Math.max(floor, quality * (LITE ? 0.8 : 0.85)); resize(); }
+  if (tried === 'stop') return;
+  if (tried && mean > tried.mean * 0.94) { quality = tried.quality; tried = 'stop'; resize(); return; }
+  if (mean <= NORM || quality <= FLOOR) { tried = null; return; }
+  tried = { mean, quality };
+  quality = Math.max(FLOOR, quality * (LITE ? 0.8 : 0.85));
+  resize();
 }
 
 // Клавиша F: кадры в секунду, размер кадра и видеокарта
@@ -163,6 +197,18 @@ function frame(now) {
 renderer.setAnimationLoop(frame);
 // Слабой видеокарте семь версий сразу не по силам: собираем только ту, что просят
 if (!LITE) setTimeout(preload, 300, 1);
+
+// Видеокарта сбросилась: нарисованные текстуры потеряны. Загружаемся заново на тот же шаг
+const query = new URLSearchParams(location.search), tries = Number(query.get('try')) || 0;
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  query.set('step', building !== false ? building : step);
+  query.set('try', tries + 1);
+  note('Видеокарта сбросилась, загружаю заново', true);
+  setTimeout(() => location.replace(`?${query}`), 1500);
+});
+// ?step=6 в адресе - сразу перейти к шагу
+if (tries > 2) note(`Видеокарта не справилась с шагом ${query.get('step')}`, true);
+else if (/^[1-6]$/.test(query.get('step') ?? '')) goTo(Number(query.get('step')));
 
 // Для проверок из консоли
 window.game = { sim, renderer, worlds, get step() { return step; }, get wipe() { return wipe; }, get quality() { return quality; } };

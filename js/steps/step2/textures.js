@@ -118,19 +118,58 @@ void main() {
 }`;
 
 const cache = new WeakMap();
-export function textures(renderer) {
-  if (cache.has(renderer)) return cache.get(renderer);
-  const make = () => {
+const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const make = () => {
     const rt = new THREE.WebGLArrayRenderTarget(SIZE, SIZE, COUNT, {
       generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
       wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: LITE ? 4 : 16, depthBuffer: false,
     });
     rt.texture.mipmapsAutoUpdate = false;
     return rt;
+};
+
+// То же для слабой видеокарты, без долгих пауз: на каждый слой свой короткий шейдер,
+// он компилируется в фоне, а слой рисуется плитками. После этого textures() вернёт готовое
+export async function prepareTextures(renderer) {
+  if (cache.has(renderer)) return;
+  const out = [make(), make()], quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), scene = new THREE.Scene().add(quad), camera = new THREE.Camera();
+  const T = 4, size = SIZE / T, within = (rt, i, f) => {
+    const before = renderer.getRenderTarget(), tone = renderer.toneMapping;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setRenderTarget(rt, i);
+    const r = f();
+    renderer.setRenderTarget(before);
+    renderer.toneMapping = tone;
+    return r;
   };
+  quad.frustumCulled = false;
+  for (const [part, rt] of out.entries()) {
+    rt.scissorTest = true;
+    for (let i = 0; i < COUNT; i++) {
+      quad.material = new THREE.ShaderMaterial({
+        uniforms: { tile: { value: TILE[i] } }, depthTest: false, depthWrite: false, vertexShader,
+        fragmentShader: fragment.replace('uniform int layer, part;', `const int layer = ${i}, part = ${part};`),
+      });
+      await within(rt, i, () => renderer.compileAsync(scene, camera));
+      for (let k = 0; k < T * T; k++) {
+        rt.scissor.set((k % T) * size, Math.floor(k / T) * size, size, size);
+        rt.texture.mipmapsAutoUpdate = i === COUNT - 1 && k === T * T - 1;
+        within(rt, i, () => { renderer.render(scene, camera); renderer.getContext().finish(); });
+        if (k % 4 === 3) await new Promise((r) => setTimeout(r));
+      }
+      quad.material.dispose();
+    }
+    rt.scissorTest = false;
+    rt.texture.mipmapsAutoUpdate = false;
+  }
+  cache.set(renderer, { color: out[0].texture, normal: out[1].texture });
+}
+
+export function textures(renderer) {
+  if (cache.has(renderer)) return cache.get(renderer);
   const material = new THREE.ShaderMaterial({
     uniforms: { layer: { value: 0 }, part: { value: 0 }, tile: { value: 1 } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: fragment,
+    vertexShader, fragmentShader: fragment,
   });
   const scene = new THREE.Scene().add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)), camera = new THREE.Camera();
   const before = renderer.getRenderTarget(), out = [make(), make()], tone = renderer.toneMapping;

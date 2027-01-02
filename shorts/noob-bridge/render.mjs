@@ -9,7 +9,7 @@ const srv=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(q.
 const url=`http://127.0.0.1:${srv.address().port}/index.html?level=${process.env.LEVEL||1}`;let next=0,total,todo;const t0=Date.now();
 await Promise.all(Array.from({length:+nw},async()=>{
   const b=await pw.chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:540,height:960}});
-  p.on('pageerror',e=>console.error('PAGE',e.message));p.on('console',m=>m.type()==='error'&&console.error('LOG',m.text()));
+  p.on('pageerror',e=>{console.error('PAGE',e.stack);process.exit(1)});p.on('console',m=>m.type()==='error'&&console.error('LOG',m.text()));
   await p.goto(url);await p.waitForFunction('window.ready',null,{timeout:120000});
   if(list==='cover'){const d=await p.evaluate('coverPNG()');fs.writeFileSync(path.join(dir,'cover.png'),Buffer.from(d.split(',')[1],'base64'));total=0;await b.close();return}
   todo??=list?list.split(',').map(Number):Array.from({length:await p.evaluate('TOTAL')},(_,i)=>i);total=todo.length;

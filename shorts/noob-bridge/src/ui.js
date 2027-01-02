@@ -4,6 +4,7 @@ const W=1080;
 let COUNT=[[0,0],[1.45,1],[6.85,2],[7.95,8],[9.1,23],[9.6,47]];
 let LV=1;
 export function fails(t){
+  if(LV===3)return t>=30.5?0:t>=9.5?99:t>=8.1?Math.round(lerp(31,99,inv(8.1,9.5,t))):t>=7.75?31:t>=6.4?7:t>=1.45?2:0;
   if(LV===2){if(t>=30.5)return 0;if(t>=18)return 100;if(t>=7.5&&t<9.5)return Math.round(lerp(6,99,inv(7.5,9.5,t)**1.4));if(t>=9.5)return 99;return t>=6.5?4:t>=5.9?3:t>=1.5?2:0}
   if(t>=30.5)return 0;if(t>=11.3)return 99;if(t>=10.3)return Math.round(lerp(48,99,inv(10.3,11.3,t)));
   let v=0;for(const[a,n]of COUNT)if(t>=a)v=n;return v;
@@ -33,7 +34,7 @@ function bubble(g,t,[,a,b,txt],p){
   g.fillStyle='#1b1e2a';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,cx,y+h/2+3);g.restore();
 }
 function hud(g,t){
-  if(LV===2)return hud2(g,t);
+  if(LV>1)return hud2(g,t);
   const win=t>=25&&t<30.5,n=fails(t);let last=-9;for(const[a]of COUNT)if(a>0&&t>=a)last=a;if(t>=10.3)last=t<11.35?t-.03:11.3;if(t>=25)last=25;if(t>=30.5)last=30.5;
   const punch=1+.45*Math.pow(1-inv(last,last+.3,t),2)*(t<1?0:1);
   const hide=t>=17.95&&t<19.9;if(hide)return;
@@ -49,12 +50,13 @@ function pill(g,label,val,punch,win,lv){
 export function drawUI(g,t,pos){
   // whole-frame beats: respawn flash, blackout on the landing
   const fl=(a,d,c)=>{const k=1-inv(a,a+d,t);if(t>=a&&k>0){g.globalAlpha=k;g.fillStyle=c;g.fillRect(0,0,W,1920);g.globalAlpha=1}};
-  fl(2.5,.16,'#d9f6ff');fl(30.5,.25,'#ffffff');fl(LV===2?27.5:25,.18,'#fff6cf');
+  fl(2.5,.16,'#d9f6ff');fl(30.5,.25,'#ffffff');fl(LV===3?26:LV===2?27.5:25,.18,'#fff6cf');
   if(LV===1&&t>=17.9&&t<18.6){g.globalAlpha=t<18.35?1:1-inv(18.35,18.6,t);g.fillStyle='#05060c';g.fillRect(0,0,W,1920);g.globalAlpha=1}
   hud(g,t);for(const b of BUB)bubble(g,t,b,pos[b[0]]);for(const c of CAP)caption(g,t,c);
 }
 
 export function drawCover(g){
+  if(LV===3){coverText(g,'IT RUNS!',1400,235,'#ffd21f',-.05);coverText(g,'LEVEL 3',1600,165,'#ffffff',-.05);return}
   if(LV===2){coverText(g,'NO FLOOR',1390,225,'#ffd21f',-.05);coverText(g,'LEVEL 2',1590,165,'#ffffff',-.05);return}
   const text=(...a)=>coverText(g,...a);
   text('99 FAILS',1390,235,'#ffd21f',-.05);text('1 MORE TRY',1590,150,'#ffffff',-.05);
@@ -65,11 +67,17 @@ function coverText(g,s,y,size,col,rot){
 }
 
 function hud2(g,t){
-  const win=t>=27.5&&t<30.5,roll=t>=7.5&&t<9.55;let last=-9;for(const a of[1.5,5.9,6.5,18,27.5,30.5])if(t>=a)last=a;if(roll)last=t-.03;else if(t>=9.55&&t<18)last=9.52;
-  pill(g,win?'WINS':'FAILS',win?2:fails(t),t<1?1:1+.45*Math.pow(1-inv(last,last+.3,t),2),win,t>=30.5?'LEVEL 3':'LEVEL 2');
+  const w0=LV===3?26:27.5,r0=LV===3?8.1:7.5,win=t>=w0&&t<30.5,roll=t>=r0&&t<9.55;let last=-9;for(const a of(LV===3?[1.45,6.4,7.75,26,30.5]:[1.5,5.9,6.5,18,27.5,30.5]))if(t>=a)last=a;if(roll)last=t-.03;else if(t>=9.55&&t<(LV===3?26:18))last=9.52;
+  pill(g,win?'WINS':'FAILS',win?LV:fails(t),t<1?1:1+.45*Math.pow(1-inv(last,last+.3,t),2),win,'LEVEL '+(t>=30.5?LV+1:LV));
 }
 export function setLevel(n){
-  LV=n;if(n!==2)return;
+  LV=n;if(n===3){
+    CAP=[[0,1.45,['THIS FINISH LINE','*RUNS AWAY*']],[5.5,6.7,['IT *DODGED*']],[6.7,8,['IT *DUCKED*']],[8,9.5,['IT DODGED *EVERYTHING*']],
+     [12.6,14.2,['SO THEY','*STOPPED CHASING*']],[15.9,17,['AND THEN...']],[17.3,18.7,['IT WAS JUST *SCARED*']],[23.1,24.6,['SO THE FINISH LINE','*CARRIED THEM*']],
+     [30.6,32.2,['*LEVEL 4*']],[32.2,33.5,['HERE WE GO AGAIN']]];
+    BUB=[['pro',2.9,4.2,'did it just MOVE?!'],['noob',4.35,5.5,'GET IT!!'],['pro',9.8,11,'ugh. forget it.'],['noob',11.2,12.5,'...pizza?'],['noob',18.8,20.5,'...want some?'],['pro',21.9,23,'awww!'],['pro',27.3,28.7,'3 wins!'],['noob',28.9,30.5,'3 friends!']];
+    return}
+  if(n!==2)return;
   CAP=[[0,1.5,['LEVEL 2 HAS','*NO FLOOR*']],[5.5,6.5,['THEY FELL.']],[6.5,7.5,['AND *FELL.*']],[7.5,9.5,['STILL *FALLING*...']],
    [16.75,18,['HE MADE IT!']],[19.3,20.5,['BUT HE WON... *ALONE*']],[20.5,22.3,['SO HE BROKE','*THE FINISH LINE*']],[23.4,25,['AND MADE A *BRIDGE*']],
    [30.6,32.2,['*LEVEL 3*']],[32.2,33.5,['HERE WE GO AGAIN']]];

@@ -4,6 +4,7 @@ import {Rig,walk} from './rig.js';
 import {buildWorld,LAVA,GAP} from './world.js';
 import {drawUI,drawCover,setLevel} from './ui.js';
 import {makeLevel2} from './level2.js';
+import {makeLevel3} from './level3.js';
 const LEVEL=+new URLSearchParams(location.search).get('level')||1;setLevel(LEVEL);
 export const FPS=30,DUR=33.5;
 await Promise.all([document.fonts.load('40px Lucky'),document.fonts.load('800 40px Mont')]);
@@ -180,7 +181,7 @@ function story(t,S){
   c.p[0]+=sh[0];c.p[1]+=sh[1];return c;
 }
 
-const L2=LEVEL===2?makeLevel2({W,noobs,pro,jumpPose,hops,puff,confetti,shake,look,camA,cheer,ball}):null;
+const L2=LEVEL>1?{2:makeLevel2,3:makeLevel3}[LEVEL]({THREE,rocket,W,noobs,pro,jumpPose,hops,puff,confetti,shake,look,camA,cheer,ball}):null;
 // Cover: noob on the bridge of his own fails, trophy behind him
 function coverShot(){
   W.heap(1);const y=top(-7.5);
@@ -192,21 +193,22 @@ const out=document.getElementById('out'),g=out.getContext('2d'),tmp=document.cre
 const hor=new THREE.Color();
 window.renderFrame=f=>{
   const t=f/FPS;noobs.forEach(n=>n.hide());pro.hide();rocket.visible=false;W.heap(0);W.lit.reset();W.glow.reset();
-  const S={held:false,trophyPos:[L2?3.6:0,1.6+Math.sin(t*2.2)*.25+.3,-GAP-9],trophyScale:1};
+  const S={held:false,trophyPos:[LEVEL===2?3.6:0,1.6+Math.sin(t*2.2)*.25+.3,-GAP-9],trophyScale:1};
   const c=L2?(window.COVER?L2.cover(S):L2.story(t,S)):window.COVER?coverShot():story(t,S);
   // time of day
   let night=t>=11.5&&t<23?1-ease(inv(20.2,22.4,t)):0;let dawn=t>=20.2&&t<30.5?ease(inv(20.2,22.4,t)):0;
   if(L2){night=0;dawn=c.dusk||0}
   W.sky.uniforms.night.value=night;W.sky.uniforms.dawn.value=dawn;W.sky.uniforms.t.value=t;W.lava.uniforms.t.value=t;
   const mixc=(d,n,w)=>new THREE.Color(d).lerp(new THREE.Color(w),dawn).lerp(new THREE.Color(n),night);
-  const H=L2?mixc('#ffc4e6','#4d2b6b','#ffb07a'):mixc('#b8ebff','#4d2b6b','#ffbe78');scene.fog.color.copy(H);W.lava.uniforms.hor.value.copy(H).convertLinearToSRGB();
-  hemi.color.copy(mixc('#dff1ff','#5a6cc8','#ffe6cc'));hemi.groundColor.copy(mixc('#ffab70','#c98a62','#ffb07a'));hemi.intensity=lerp(1.55,1.15,night);
+  const H=LEVEL===3?mixc('#c9f6ff','#4d2b6b','#ffd9a0'):L2?mixc('#ffc4e6','#4d2b6b','#ffb07a'):mixc('#b8ebff','#4d2b6b','#ffbe78');scene.fog.color.copy(H);W.lava.uniforms.hor.value.copy(H).convertLinearToSRGB();
+  hemi.color.copy(mixc('#dff1ff','#5a6cc8','#ffe6cc'));hemi.groundColor.copy(mixc('#ffab70','#c98a62','#ffb07a'));if(LEVEL===3)hemi.groundColor.set('#e2eee4');hemi.intensity=lerp(1.55,1.15,night);
   sun.color.copy(mixc('#fff3da','#a9bcff','#ffd39a'));sun.intensity=lerp(2.8,1.5,night);glow.intensity=night*45;rim.intensity=night*1.3;
   W.cloudMat.color.copy(mixc('#ffffff','#4a4a85','#ffe0c8'));W.cloudMat.emissiveIntensity=lerp(.35,.06,night);
   const sz=t>=25&&t<30.5?-30:-10;sun.target.position.set(0,-2,sz);if(L2)sun.target.position.z=c.sz??-10;sun.position.set(18,34,L2?(c.sz??-10)+(c.front?20:-16):sz+(t>=2.5&&t<30.5&&!(t>=23&&t<25)&&!(t>=25&&t<26.5)&&!(t>=27.7&&t<28.8)?-16:20));
   moon.visible=night>.02;moon.rotation.set(0,0,.12);moon.position.set(-120,58,42);
   if(t>=11.5&&t<15.5)moon.position.set(-46,58,140);if(t>=18)moon.position.set(-40,90-inv(20,22,t)*20,-170);
   W.clouds.forEach((q,i)=>{q.position.y+=0;q.rotation.z=Math.sin(t*.3+i)*.01});
+  if(W.fin&&!S.held)S.trophyPos=[W.fin.position.x,S.trophyPos[1]*W.fin.scale.y+W.fin.position.y,S.trophyPos[2]+W.fin.position.z];
   W.trophy.position.set(...S.trophyPos);W.trophy.scale.setScalar(S.trophyScale);W.trophy.rotation.y=S.held?Math.sin(t*3)*.2:t*1.6;
   W.beam.visible=!S.held;W.beam.material.uniforms.k.value=.85+.15*Math.sin(t*4);
   W.padGlow.material.color.set('#58d7ff').multiplyScalar(.8+.2*Math.sin(t*5));

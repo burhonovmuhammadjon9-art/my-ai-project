@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {clamp,lerp,inv,ease,easeOut,backOut,mix3,rng} from './util.js';
 import {Rig,walk} from './rig.js';
 import {buildWorld,LAVA,GAP} from './world.js';
-import {drawUI} from './ui.js';
+import {drawUI,drawCover} from './ui.js';
 export const FPS=30,DUR=33.5;
 await Promise.all([document.fonts.load('40px Lucky'),document.fonts.load('800 40px Mont')]);
 const PI=Math.PI,WID=1080,HEI=1920;
@@ -178,12 +178,19 @@ function story(t,S){
   c.p[0]+=sh[0];c.p[1]+=sh[1];return c;
 }
 
+// Cover: noob on the bridge of his own fails, trophy behind him
+function coverShot(){
+  W.heap(1);const y=top(-7.5);
+  noobs[0].set({pos:[-1.1,y,-7.5],yaw:.12,la:2.75,ra:2.75,lo:.5,ro:.5,face:'shock',hr:.07,hp:-.05});
+  return look([.6,y+6.6,3.2],[.25,y+3.3,-9],60);
+}
+window.coverPNG=()=>{window.COVER=true;window.renderFrame(31*FPS);window.COVER=false;return out.toDataURL('image/png')};
 const out=document.getElementById('out'),g=out.getContext('2d'),tmp=document.createElement('canvas');tmp.width=135;tmp.height=240;const tg=tmp.getContext('2d',{willReadFrequently:false});
 const hor=new THREE.Color();
 window.renderFrame=f=>{
   const t=f/FPS;noobs.forEach(n=>n.hide());pro.hide();rocket.visible=false;W.heap(0);W.lit.reset();W.glow.reset();
   const S={held:false,trophyPos:[0,1.6+Math.sin(t*2.2)*.25+.3,-GAP-9],trophyScale:1};
-  const c=story(t,S);
+  const c=window.COVER?coverShot():story(t,S);
   // time of day
   const night=t>=11.5&&t<23?1-ease(inv(20.2,22.4,t)):0,dawn=t>=20.2&&t<30.5?ease(inv(20.2,22.4,t)):0;
   W.sky.uniforms.night.value=night;W.sky.uniforms.dawn.value=dawn;W.sky.uniforms.t.value=t;W.lava.uniforms.t.value=t;
@@ -210,6 +217,7 @@ window.renderFrame=f=>{
   g.filter='none';g.globalAlpha=1;g.globalCompositeOperation='source-over';
   const v=g.createRadialGradient(540,960,700,540,960,1240);v.addColorStop(0,'rgba(0,0,20,0)');v.addColorStop(1,`rgba(0,0,20,${lerp(.22,.5,night)})`);g.fillStyle=v;g.fillRect(0,0,WID,HEI);
   const proj=r=>{if(!r.root.visible)return null;const p=r.headPos().add(new THREE.Vector3(0,1.9,0)).project(cam);return p.z<1?[(p.x*.5+.5)*WID,(-.5*p.y+.5)*HEI]:null};
+  if(window.COVER)return drawCover(g);
   drawUI(g,t,{noob:proj(noobs[0]),pro:proj(pro)});
 };
 window.frameJPG=f=>{window.renderFrame(f);return out.toDataURL('image/jpeg',.94)};

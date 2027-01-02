@@ -1,4 +1,5 @@
 // node render.mjs <outDir> [workers]           full render to JPEG frames
+// node render.mjs <outDir> 1 cover             the cover image
 // node render.mjs <outDir> 1 12,40,80          only those frames
 import http from 'http';import fs from 'fs';import path from 'path';import {createRequire} from 'module';
 const require=createRequire(import.meta.url);let pw;try{pw=require('playwright')}catch{pw=require(process.env.PLAYWRIGHT||'/opt/node22/lib/node_modules/playwright')}
@@ -10,6 +11,7 @@ await Promise.all(Array.from({length:+nw},async()=>{
   const b=await pw.chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:540,height:960}});
   p.on('pageerror',e=>console.error('PAGE',e.message));p.on('console',m=>m.type()==='error'&&console.error('LOG',m.text()));
   await p.goto(url);await p.waitForFunction('window.ready',null,{timeout:120000});
+  if(list==='cover'){const d=await p.evaluate('coverPNG()');fs.writeFileSync(path.join(dir,'cover.png'),Buffer.from(d.split(',')[1],'base64'));total=0;await b.close();return}
   todo??=list?list.split(',').map(Number):Array.from({length:await p.evaluate('TOTAL')},(_,i)=>i);total=todo.length;
   while(next<total){const f=todo[next++],d=await p.evaluate(f=>frameJPG(f),f);fs.writeFileSync(path.join(dir,`f${String(f).padStart(4,'0')}.jpg`),Buffer.from(d.split(',')[1],'base64'));if(next%100===0)console.log(next,'/',total,((Date.now()-t0)/1000|0)+'s')}
   await b.close()}));

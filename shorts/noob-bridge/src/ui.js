@@ -47,3 +47,9 @@ export function drawUI(g,t,pos){
   if(t>=17.9&&t<18.6){g.globalAlpha=t<18.35?1:1-inv(18.35,18.6,t);g.fillStyle='#05060c';g.fillRect(0,0,W,1920);g.globalAlpha=1}
   hud(g,t);for(const b of BUB)bubble(g,t,b,pos[b[0]]);for(const c of CAP)caption(g,t,c);
 }
+
+export function drawCover(g){
+  const text=(s,y,size,col,rot)=>{g.save();g.translate(W/2,y);g.rotate(rot);g.font=`${size}px Lucky`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+    g.strokeStyle='#10121c';g.lineWidth=size*.22;g.strokeText(s,0,size*.06);g.strokeText(s,0,0);g.fillStyle=col;g.fillText(s,0,0);g.restore()};
+  text('99 FAILS',1390,235,'#ffd21f',-.05);text('1 MORE TRY',1590,150,'#ffffff',-.05);
+}

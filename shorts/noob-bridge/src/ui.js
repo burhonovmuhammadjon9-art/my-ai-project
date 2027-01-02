@@ -1,0 +1,49 @@
+import {clamp,inv,lerp,ease,easeOut,backOut} from './util.js';
+const W=1080;
+// [start,end,fails] counter timeline
+export const COUNT=[[0,0],[1.45,1],[6.85,2],[7.95,8],[9.1,23],[9.6,47]];
+export function fails(t){
+  if(t>=30.5)return 0;if(t>=11.3)return 99;if(t>=10.3)return Math.round(lerp(48,99,inv(10.3,11.3,t)));
+  let v=0;for(const[a,n]of COUNT)if(t>=a)v=n;return v;
+}
+const CAP=[ // start,end,[lines] — *word* = highlighted
+ [0,1.4,['NOBODY HAS EVER','MADE *THIS JUMP*']],
+ [6,6.95,['SO HE TRIED.']],[6.95,8.1,['AND TRIED.']],[8.1,9.25,['AND *TRIED*.']],[9.25,10.2,['AND...','*OOF.*']],
+ [18.95,19.7,['WAIT...']],[19.9,21.15,['ALL THOSE *FAILS*...']],[21.15,23,['...BUILT A *BRIDGE*']],
+ [30.6,32.2,['*LEVEL 2*']],[32.2,33.5,['HERE WE GO AGAIN']]];
+const BUB=[['pro',2.95,4.3,"lol it's impossible"],['noob',4.45,6,'watch me!'],['pro',11.9,13.3,'just quit, bro.'],['noob',14.1,15.5,'...one more try.'],['pro',26.75,27.7,'wait... HOW?!'],['noob',27.8,28.8,'use my bridge!']];
+function rr(g,x,y,w,h,r){g.beginPath();g.roundRect(x,y,w,h,r)}
+function caption(g,t,[a,b,lines]){
+  if(t<a||t>=b)return;const k=backOut(inv(a,a+.2,t))*(1-.0*inv(b-.1,b,t)),big=lines.length===1&&lines[0].length<11;
+  let size=big?150:112;g.font=`${size}px Lucky`;const mw=Math.max(...lines.map(l=>g.measureText(l.replace(/\*/g,'')).width));if(mw>930)size*=930/mw;
+  g.save();g.translate(W/2,1385);g.scale(a===0?1:lerp(.6,1,k),a===0?1:lerp(.6,1,k));g.rotate(a===0?0:(1-k)*-.06);
+  g.font=`${size}px Lucky`;g.textAlign='left';g.textBaseline='middle';g.lineJoin='round';
+  lines.forEach((l,i)=>{const y=(i-(lines.length-1)/2)*size*1.08;const ps=l.split('*'),tw=g.measureText(ps.join('')).width;
+    for(const pass of[0,1,2]){let x=-tw/2;ps.forEach((p,j)=>{if(pass===0){g.strokeStyle='#10121c';g.lineWidth=size*.24;g.strokeText(p,x,y+size*.07)}if(pass===1){g.strokeStyle='#10121c';g.lineWidth=size*.2;g.strokeText(p,x,y)}if(pass===2){g.fillStyle=j%2?'#ffd21f':'#fff';g.fillText(p,x,y)}x+=g.measureText(p).width})}});
+  g.restore();
+}
+function bubble(g,t,[,a,b,txt],p){
+  if(t<a||t>=b||!p)return;const k=backOut(inv(a,a+.18,t));g.save();g.font='800 62px Mont';const w=g.measureText(txt).width+84,h=128;
+  const cx=clamp(p[0],w/2+45,W-w/2-45),y=clamp(p[1]-150,560,1500);const tx=clamp(p[0],cx-w/2+60,cx+w/2-60);
+  g.translate(tx,y+h+34);g.scale(k,k);g.translate(-tx,-y-h-34);
+  g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=24;g.shadowOffsetY=8;g.fillStyle='#fff';rr(g,cx-w/2,y,w,h,38);g.fill();g.shadowColor='transparent';
+  g.beginPath();g.moveTo(tx-26,y+h-2);g.lineTo(tx,y+h+34);g.lineTo(tx+26,y+h-2);g.fill();
+  g.fillStyle='#1b1e2a';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,cx,y+h/2+3);g.restore();
+}
+function hud(g,t){
+  const win=t>=25&&t<30.5,n=fails(t);let last=-9;for(const[a]of COUNT)if(a>0&&t>=a)last=a;if(t>=10.3)last=t<11.35?t-.03:11.3;if(t>=25)last=25;if(t>=30.5)last=30.5;
+  const punch=1+.45*Math.pow(1-inv(last,last+.3,t),2)*(t<1?0:1);
+  const hide=t>=17.95&&t<19.9;if(hide)return;
+  g.save();g.translate(W/2,300);g.scale(punch,punch);
+  const label=win?'WINS':'FAILS',num=String(win?1:n);g.font='104px Lucky';const nw=g.measureText(num).width;g.font='62px Lucky';const lw=g.measureText(label).width,w=nw+lw+118,h=140;
+  g.fillStyle='rgba(16,18,30,.78)';rr(g,-w/2,-h/2,w,h,36);g.fill();g.lineWidth=7;g.strokeStyle=win?'#ffd21f':'#ff3b4e';g.stroke();
+  g.textBaseline='middle';g.textAlign='left';g.fillStyle='#fff';g.fillText(label,-w/2+44,7);g.font='104px Lucky';g.fillStyle=win?'#ffd21f':'#ff5263';g.fillText(num,-w/2+44+lw+30,10);g.restore();
+  g.font='800 40px Mont';const lv=t>=30.5?'LEVEL 2':'LEVEL 1';g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(16,18,30,.62)';rr(g,W/2-112,160,224,58,29);g.fill();g.fillStyle='#fff';g.fillText(lv,W/2,190);
+}
+export function drawUI(g,t,pos){
+  // whole-frame beats: respawn flash, blackout on the landing
+  const fl=(a,d,c)=>{const k=1-inv(a,a+d,t);if(t>=a&&k>0){g.globalAlpha=k;g.fillStyle=c;g.fillRect(0,0,W,1920);g.globalAlpha=1}};
+  fl(2.5,.16,'#d9f6ff');fl(30.5,.25,'#ffffff');fl(25,.18,'#fff6cf');
+  if(t>=17.9&&t<18.6){g.globalAlpha=t<18.35?1:1-inv(18.35,18.6,t);g.fillStyle='#05060c';g.fillRect(0,0,W,1920);g.globalAlpha=1}
+  hud(g,t);for(const b of BUB)bubble(g,t,b,pos[b[0]]);for(const c of CAP)caption(g,t,c);
+}

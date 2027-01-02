@@ -1,0 +1,55 @@
+"""Level 2 soundtrack. usage: python3 audio2.py out.wav"""
+import sys
+from synth import *
+# ---- score
+groove(0,9.45,['Am','F','C','G'],False)
+tune(0,[(81,.25),(84,.25),(88,.5),(86,.25),(84,.25),(81,.5)],.13); tune(2.5,[(77,.25),(81,.25),(84,.5),(0,.5)],.10)
+tune(5.5,[(84,.25),(79,.25),(76,.5),(83,.25),(79,.25),(74,.5)],.11); tune(7.5,[(88,.25),(84,.25),(81,.25),(76,.25)]*2,.10)
+put(music,9.55,pad([53,57,60,64],1.7,.3),.24,0,.5); put(music,11.15,pad([55,59,62,67],1.4,.2),.26,0,.5)
+for t,m in((9.95,77),(10.2,81),(10.45,84),(11.2,83),(11.45,86),(11.7,91)): put(music,t,bell(m,1.3),.16,.15,.5)
+groove(12.5,14,['F'],True)
+put(music,14,pad([53,57,60,65,69],1.3,.1),.34,0,.6); put(music,14.5,bell(96,2),.22,0,.7)
+put(music,15.25,pad([57,60,64],1.25,.15),.30,0,.6)
+for i,m in enumerate((88,84,81,76,72)): put(music,15.3+i*.2,bell(m,1.3),.15,(-1)**i*.3,.6)
+for i,m in enumerate((72,76,79,84)): put(music,16.75+i*.09,bell(m,1.2),.22,(-1)**i*.3,.4)
+put(music,16.75,pad([60,64,67],1.3,.05),.3,0,.4)
+put(music,18,pad([57,60,64],1.5,.4),.26,0,.5); put(music,19.3,pad([53,57,60],1.4,.3),.26,0,.5)
+for t,m in((18.05,76),(18.5,72),(18.95,69),(19.4,72),(19.9,67)): put(music,t,bell(m,1.6),.17,.1,.6)
+for i in range(24): put(music,20.5+i*.0625*1.0,clap(),.03+.008*i); 
+for i in range(10): put(music,20.5+i*.25,bass(43+(i//4)*1),.3+.03*i)
+put(music,20.5,pad([55,59,62,65],2.4,1.2),.38,0,.4)
+groove(23,33.48,['C','G','Am','F','G'],True)
+put(music,23,filt(noise(1.6),'high',5000)*env(1.6,.002,5),.3,0,.3)
+tune(23.0,[(84,.5),(88,.5),(91,.5),(88,.25),(86,.25),(83,.5),(86,.5),(91,.75),(0,.25),(81,.25),(84,.25),(88,.5),(86,.25),(84,.25),(81,.5),(84,.5),(81,.25),(84,.25),(89,.5),(88,.5),(86,.5),(83,.25),(86,.25),(91,.5),(88,.5),(86,.5)],.2)
+# ---- effects
+star=lambda t: [put(sfx,t+i*.05,bell(m,.6),.22,0,.5) for i,m in enumerate((96,103))]
+fall=lambda t,d=.9,g=.15,f=1300: put(sfx,t,sweep(f,170,d)*np.minimum(T(d)/.08,1)*np.linspace(1,.15,len(T(d))),g,0,.2)
+spawn=lambda t: [put(sfx,t+i*.06,bell(m,.4),.2,0,.2) for i,m in enumerate((72,79,84))]
+put(sfx,0,boing(300,.28),.35); put(sfx,.06,boing(210,.28),.3); fall(.7,1.0); fall(.8,1.0,.1,900); put(sfx,1.5,tick(60),.35); star(1.78)
+spawn(2.5); say(2.9,"i can build a bridge!",285,.32,.055,1.25); put(sfx,4.25,pluck(50,.12),.3); say(4.3,"out of what?!",130,.38,.068,1.8)
+put(sfx,5.5,boing(290,.22),.35); fall(5.65,.7,.2); put(sfx,5.9,tick(62),.35); star(6.1)
+put(sfx,6.5,whoosh(.5,300,2500),.7); put(sfx,6.6,pluck(72,.1),.2); put(sfx,6.7,pluck(76,.1),.2); put(sfx,6.5,tick(64),.3); fall(7.0,.5,.26,1500)
+for i in range(3): put(sfx,7.5+i*.667,whoosh(.55,250,2600),.75-.15*i,(-1)**i*.3); fall(7.52+i*.667,.5,.11-.02*i,1100-200*i)
+for i in range(22): put(sfx,7.55+i*.088,tick(62+i),.2)
+put(sfx,7.5,filt(noise(2),'band',[300,1100])*np.minimum(T(2)/.3,1)*np.minimum((2-T(2))/.2,1),.14)
+put(sfx,9.5,tick(88),.3,0,.4); put(sfx,9.5,land(),.7); say(9.9,"i have an idea...",120,.36,.06,1.15); say(11.25,"jump on my head!",135,.38,.06,1.4); put(sfx,11.2,boing(400,.14),.2)
+for i in range(4): put(sfx,12.5+i*.15,land(),.36,(-1)**i*.15)
+put(sfx,13.1,boing(210,.26),.4); put(sfx,13.4,boing(310,.26),.4); put(sfx,13.3,whoosh(.9,200,2200),.5,0,.3)
+put(sfx,14.5,boing(360,.45),.75,0,.4); put(sfx,14.5,land(),.9); [put(sfx,14.5+i*.05,bell(m,.9),.2,0,.5) for i,m in enumerate((79,84,88,91))]; put(sfx,14.55,whoosh(.7,500,5000),.5,0,.4)
+say(15.25,"go, noob!",150,.42,.085,1.3); fall(15.5,.9,.10,800); put(sfx,15.3,whoosh(1,200,1800),.4,0,.4); star(16.2)
+put(sfx,16.4,whoosh(.35,500,4000),.5); put(sfx,16.75,land(),1.2,0,.2); put(sfx,16.75,filt(noise(.25),'low',800)*env(.25,.001,5),1)
+spawn(18); put(sfx,18,tick(60),.35); say(18.1,"go on. win it.",115,.35,.068,.85)
+put(sfx,20,tick(76),.14)
+creak=lambda d,f: (saw(f*(1+.25*np.sin(2*np.pi*3*T(d))),T(d))*(np.sin(2*np.pi*23*T(d))>0)*np.sin(np.pi*T(d)/d))
+for t in(20.55,21.0,21.35,21.7): put(sfx,t,filt(creak(.32,85+(t-20)*25),'band',[200,1900]),.7,0,.25); put(sfx,t,land(),.5)
+put(sfx,22,filt(creak(.9,70),'band',[150,1500]),.6,0,.3); put(sfx,22.1,filt(noise(.9),'band',[150,2400])*(T(.9)/.9)**2.5,1.2)
+put(sfx,23,sweep(130,30,.9,.6)*env(.9,.002,4),1.35,0,.35); put(sfx,23,filt(noise(.6),'low',1800)*env(.6,.001,6),1.2,0,.3)
+for i in range(7): put(sfx,23.06+i*.06,pluck(55+rs.randint(14),.08),.16,rs.uniform(-.5,.5))
+say(25.05,"you're crazy!",140,.38,.065,1.5)
+for i in range(8): put(sfx,25+i*.15,land(),.36,(-1)**i*.15)
+put(sfx,26.2,boing(230,.2),.3); put(sfx,26.72,filt(noise(.14),'band',[700,5000])*env(.14,.001,6),1.5,0,.3); [put(sfx,26.74+i*.05,bell(m,.8),.2,0,.4) for i,m in enumerate((84,88,91))]
+put(sfx,27.5,filt(noise(.5),'high',2000)*env(.5,.001,6),.55,0,.3); [put(sfx,27.5+i*.07,bell(m,1.3),.3,(-1)**i*.3,.4) for i,m in enumerate((72,76,79,84,88,91))]
+put(sfx,28.5,filt(noise(.4),'high',2000)*env(.4,.001,6),.4,0,.3); say(28.5,"level 3?",130,.38,.08,1.5); say(29.5,"together!",290,.36,.075,1.3)
+for i,m in enumerate((67,72,76,84)): put(sfx,30.5+i*.08,pluck(m,.3),.4,0,.3)
+for i in range(14): put(sfx,32.3+i*.082,land(),.26,(-1)**i*.25)
+mixdown(sys.argv[1])

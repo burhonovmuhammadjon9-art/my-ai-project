@@ -2,17 +2,20 @@ import * as THREE from 'three';
 import {rng,lerp,clamp} from './util.js';
 import {box,M,mat,torsoGeo,limbGeo,headGeo,faceGeo,faces} from './rig.js';
 export const LAVA=-12,GAP=26;
-export function buildWorld(scene){
+export function buildWorld(scene,level=1){
+  const L2=level===2,PX=L2?3.6:0; // PX: trophy sits beside the sign on level 2
   const W={};const R=rng(7);const o=new THREE.Object3D();
   // ---------- sky
-  W.sky=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{night:{value:0},dawn:{value:0},t:{value:0}},
+  W.sky=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{hole:{value:L2?1:0},night:{value:0},dawn:{value:0},t:{value:0}},
    vertexShader:`varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`varying vec3 d;uniform float night,dawn,t;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+   fragmentShader:`varying vec3 d;uniform float night,dawn,t,hole;float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
    void main(){vec3 n=normalize(d);float y=clamp(n.y*1.5+.12,0.,1.);
    vec3 day=mix(vec3(.72,.92,1.),vec3(.10,.46,.96),pow(y,.7));
    vec3 ni=mix(vec3(.30,.17,.42),vec3(.03,.04,.16),pow(y,.6));
    vec3 dw=mix(vec3(1.,.72,.42),vec3(.27,.45,.90),pow(y,.6));
    vec3 c=mix(mix(day,ni,night),dw,dawn);
+   if(hole>.5){vec3 dd=mix(vec3(1.,.74,.90),vec3(.38,.30,.95),pow(y,.6));vec3 du=mix(vec3(1.,.66,.45),vec3(.42,.25,.72),pow(y,.6));c=mix(dd,du,dawn);
+     float b=smoothstep(.0,-.75,n.y);c=mix(c,vec3(.07,.03,.20),b);vec3 q=floor(n*70.);c+=step(.992,h(q))*b*(.6+.4*sin(t*4.+h(q+1.)*40.));}
    vec3 g=floor(n*90.);float s=step(.9965,h(g));c+=s*night*(1.-dawn)*(.5+.5*sin(t*3.+h(g+1.)*40.))*smoothstep(.0,.3,n.y);
    gl_FragColor=vec4(c,1.);}`});
   const sky=new THREE.Mesh(new THREE.SphereGeometry(300,32,24),W.sky);sky.renderOrder=-10;scene.add(sky);W.skyMesh=sky;
@@ -25,10 +28,10 @@ export function buildWorld(scene){
    void main(){vec2 p=floor(w.xz*3.)/3.;p+=vec2(t*.5,t*.25);float e=vor(p*.22);float e2=vor(p*.55+9.);
    vec3 c=mix(vec3(1.,.86,.28),vec3(1.,.40,.04),smoothstep(.0,.16,e));c=mix(c,vec3(.86,.16,.03),smoothstep(.15,.62,e));c+=vec3(.25,.16,.02)*(1.-smoothstep(0.,.12,e2))*.7;
    float d=distance(w,cameraPosition);c=mix(c,hor,smoothstep(45.,170.,d)*.9);gl_FragColor=vec4(c,1.);}`});
-  const lava=new THREE.Mesh(new THREE.PlaneGeometry(600,600),W.lava);lava.rotation.x=-Math.PI/2;lava.position.y=LAVA;scene.add(lava);
+  const lava=new THREE.Mesh(new THREE.PlaneGeometry(600,600),W.lava);lava.rotation.x=-Math.PI/2;lava.position.y=LAVA;lava.visible=!L2;scene.add(lava);
   // ---------- platforms
   const studG=new THREE.CylinderGeometry(.3,.3,.18,12);
-  const grass=mat('#4fc043'),grass2=mat('#43ad3a'),stone=[mat('#8d93a8'),mat('#7d8399'),mat('#989eb2')],finM=mat('#ffd23e'),finM2=mat('#f4f6ff');
+  const grass=mat(L2?'#22c7c0':'#4fc043'),grass2=mat(L2?'#1cb0b4':'#43ad3a'),stone=L2?[mat('#8a6fd0'),mat('#7a5fc2'),mat('#977fda')]:[mat('#8d93a8'),mat('#7d8399'),mat('#989eb2')],finM=mat('#ffd23e'),finM2=mat('#f4f6ff');
   const studs=[];
   function platform(z0,z1,kind){
     for(let x=-8;x<8;x+=4)for(let z=z0;z<z1-.1;z+=4){
@@ -53,16 +56,22 @@ export function buildWorld(scene){
   for(let i=0;i<32;i++)for(let j=0;j<6;j++)if(j<1||j>4){g.fillStyle=(i+j)%2?'#fff':'#16181f';g.fillRect(i*32,j*34,32,34)}
   g.font='130px Lucky';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText('FINISH',512,112);
   const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;tx.anisotropy=4;
-  for(const x of[-7,7]){const p=new THREE.Mesh(box(1,7.6,1,.1),M.red);p.position.set(x,3.8,-GAP-13.5);p.castShadow=true;scene.add(p)}
-  const ban=new THREE.Mesh(new THREE.BoxGeometry(15,2.9,.6),[M.red,M.red,M.red,M.red,new THREE.MeshStandardMaterial({map:tx,roughness:.5}),M.red]);ban.position.set(0,7.9,-GAP-13.5);ban.castShadow=true;scene.add(ban);
+  if(!L2)for(const x of[-7,7]){const p=new THREE.Mesh(box(1,7.6,1,.1),M.red);p.position.set(x,3.8,-GAP-13.5);p.castShadow=true;scene.add(p)}
+  const ban=new THREE.Mesh(new THREE.BoxGeometry(15,2.9,.6),[M.red,M.red,M.red,M.red,new THREE.MeshStandardMaterial({map:tx,roughness:.5}),M.red]);ban.position.set(0,7.9,-GAP-13.5);ban.castShadow=true;if(!L2)scene.add(ban);
+  // level 2: a 30-stud FINISH sign hinged at the edge, long enough to span the gap
+  if(L2){const c=document.createElement('canvas');c.width=384;c.height=1920;const g=c.getContext('2d');g.fillStyle='#ee2746';g.fillRect(0,0,384,1920);
+    for(let j=0;j<60;j++)for(const i of[0,1,10,11]){g.fillStyle=(i+j)%2?'#fff':'#16181f';g.fillRect(i*32,j*32,32,32)}
+    g.font='300px Lucky';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';[...'FINISH'].forEach((l,i)=>g.fillText(l,192,185+i*312));
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;const m=new THREE.MeshStandardMaterial({map:t,roughness:.5});
+    W.sign=new THREE.Group();W.sign.position.set(-4,.6,-GAP-.7);const b=new THREE.Mesh(new THREE.BoxGeometry(6,30,1.2),[M.red,M.red,M.red,M.red,m,m]);b.position.y=14.4;b.castShadow=b.receiveShadow=true;W.sign.add(b);scene.add(W.sign)}
   // pedestal + trophy
-  const ped=new THREE.Mesh(box(4,1.6,4,.15),mat('#7a4dff'));ped.position.set(0,.8,-GAP-9);ped.castShadow=ped.receiveShadow=true;scene.add(ped);
+  const ped=new THREE.Mesh(box(4,1.6,4,.15),mat('#7a4dff'));ped.position.set(PX,.8,-GAP-9);ped.castShadow=ped.receiveShadow=true;scene.add(ped);
   W.trophy=new THREE.Group();const T=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,M.gold);m.position.set(x,y,z);m.castShadow=true;W.trophy.add(m);return m};
   T(box(1.5,.5,1.5,.08),0,.25,0);T(new THREE.CylinderGeometry(.22,.4,.9,16),0,.9,0);
   T(new THREE.LatheGeometry([[0,0],[.5,.05],[.95,.5],[1.1,1.1],[1.15,1.7],[1,1.7],[.9,1.1],[0,.5]].map(a=>new THREE.Vector2(...a)),28),0,1.25,0);
   for(const s of[-1,1])T(new THREE.TorusGeometry(.45,.11,10,20),s*1.2,2.2,0);scene.add(W.trophy);
   W.beam=new THREE.Mesh(new THREE.CylinderGeometry(1.9,1.9,60,24,1,true),new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,uniforms:{k:{value:1}},vertexShader:`varying vec2 u;varying float f;void main(){u=uv;vec3 n=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);f=abs(dot(n,normalize(-p.xyz)));gl_Position=projectionMatrix*p;}`,fragmentShader:`varying vec2 u;varying float f;uniform float k;void main(){gl_FragColor=vec4(1.,.82,.3,pow(1.-u.y,2.5)*f*f*.55*k);}`}));
-  W.beam.position.set(0,31,-GAP-9);scene.add(W.beam);
+  W.beam.position.set(PX,31,-GAP-9);scene.add(W.beam);
   // ---------- blocky clouds
   W.clouds=[];const cm=new THREE.MeshStandardMaterial({color:'#fff',roughness:1,emissive:'#9fb7d8',emissiveIntensity:.35,fog:false});W.cloudMat=cm;
   for(let i=0;i<22;i++){const q=new THREE.Group(),a=R()*6.28,r=90+R()*70;q.position.set(Math.cos(a)*r,18+R()*46,Math.sin(a)*r);q.rotation.y=-a+1.57;
@@ -97,7 +106,7 @@ export function buildWorld(scene){
     l.forEach(([p],i)=>{o.position.set(...p.p);if(type==='head')o.rotation.set(p.tx,p.yaw,p.tz,'YXZ');else o.rotation.set(p.orient===2?Math.PI/2+p.tx:p.tx,p.yaw,p.orient===1?Math.PI/2+p.tz:p.tz,'YXZ');
       o.scale.setScalar(1);o.updateMatrix();I.setMatrixAt(i,o.matrix)});I.castShadow=I.receiveShadow=true;I.frustumCulled=false;scene.add(I);return{I,ids:l.map(x=>x[1])}};
   const inst=[mk('torso',torsoGeo,M.blue),mk('arm',limbGeo,M.yellow),mk('leg',limbGeo,M.green),mk('head',headGeo,M.yellow),mk('head',faceGeo,faces.dead)];
-  W.heap=f=>{const n=f*parts.length;for(const{I,ids}of inst){let k=0;while(k<ids.length&&ids[k]<n)k++;I.count=k;I.visible=k>0}};
+  W.heap=f=>{const n=(L2?0:f)*parts.length;for(const{I,ids}of inst){let k=0;while(k<ids.length&&ids[k]<n)k++;I.count=k;I.visible=k>0}};
   // ---------- particle pools, refilled every frame
   const pool=(m,n)=>{const I=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),m,n);I.frustumCulled=false;I.setColorAt(0,new THREE.Color());scene.add(I);let k=0;const c=new THREE.Color();
     return{reset(){k=0},end(){I.count=k;I.instanceMatrix.needsUpdate=true;I.instanceColor.needsUpdate=true},add(p,s,col,r=[0,0,0]){if(k>=n)return;o.position.set(...p);o.scale.set(...(s.length?s:[s,s,s]));o.rotation.set(...r);o.updateMatrix();I.setMatrixAt(k,o.matrix);I.setColorAt(k++,c.set(col))}}};

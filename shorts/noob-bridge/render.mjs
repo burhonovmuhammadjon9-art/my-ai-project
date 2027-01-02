@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url);let pw;try{pw=require('playwright')
 const root=import.meta.dirname,[,,dir='frames',nw='4',list]=process.argv;fs.mkdirSync(dir,{recursive:true});
 const T={'.js':'text/javascript','.html':'text/html','.woff2':'font/woff2'};
 const srv=http.createServer((q,s)=>{const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html'));fs.readFile(f,(e,d)=>{if(e){s.writeHead(404);return s.end()}s.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});s.end(d)})}).listen(0);
-const url=`http://127.0.0.1:${srv.address().port}/index.html`;let next=0,total,todo;const t0=Date.now();
+const url=`http://127.0.0.1:${srv.address().port}/index.html?level=${process.env.LEVEL||1}`;let next=0,total,todo;const t0=Date.now();
 await Promise.all(Array.from({length:+nw},async()=>{
   const b=await pw.chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:540,height:960}});
   p.on('pageerror',e=>console.error('PAGE',e.message));p.on('console',m=>m.type()==='error'&&console.error('LOG',m.text()));
